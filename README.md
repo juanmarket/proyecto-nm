@@ -19,7 +19,7 @@ Todo se guarda solo en el navegador donde la uses. Cada dispositivo tiene sus pr
 - **Rutina:** el plan de entrenamiento. Se edita con «Editar rutina» y se carga con «Importar plan». Cada día tiene «Registrar sesión» para anotar kg y repeticiones, con borrador automático.
 - **Sobrecarga progresiva:** a partir de la última sesión, cada ejercicio muestra el objetivo de hoy (mismo peso con una repetición más, subir peso al completar el rango, bajar si no se llega al mínimo, aviso de estancamiento). El salto de peso y el peso máximo se ajustan en la sección Rutina. La lógica está en `sugerencia()` de `js/sesiones.js`.
 - **Técnica (entrenador con cámara):** se graba o se sube una serie y la app dibuja el esqueleto, cuenta repeticiones, mide ángulos, tiempos y velocidad, pone nota y dice qué corregir. También funciona en vivo, con conteo y correcciones por voz.
-  - 16 ejercicios. Cada uno define desde dónde grabar y qué se revisa, en `js/tecnica-ejercicios.js`.
+  - 15 ejercicios. Cada uno define desde dónde grabar y qué se revisa, en `js/tecnica-ejercicios.js`.
   - Todo se procesa en el dispositivo. La página tiene bloqueado el envío de datos a otros servidores (`connect-src` en `index.html`).
   - La primera vez descarga unos 21 MB; después queda guardado.
   - Límites: los centímetros se estiman con la estatura; no ve la curva de la espalda; si el video está en diagonal no pone nota. Los umbrales son de criterio general, no una medición clínica.
