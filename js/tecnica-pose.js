@@ -7,6 +7,7 @@
   const BASE = new URL("vendor/mediapipe/", document.baseURI).href;
   const CACHE = "nm-pose-1"; // subir el número si se cambia la versión de vendor/mediapipe
   const MAX_SEGUNDOS = 120;
+  const LENTO = 200; // ms por cuadro: de ahí en adelante no se puede medir mientras se reproduce
 
   let biblioteca = null;
 
@@ -52,6 +53,14 @@
     return biblioteca;
   }
 
+  // Con los brazos en alto el modelo a veces ve a la persona de cabeza (toma los brazos
+  // por piernas) y sigue así toda la serie. En ningún ejercicio de la app pasa de verdad.
+  function deCabeza(p) {
+    const medio = (a, b, k) => (p[a][k] + p[b][k]) / 2;
+    const dx = medio(23, 24, 0) - medio(11, 12, 0), dy = medio(23, 24, 1) - medio(11, 12, 1); // de hombros a cadera
+    return dy < -0.6 * Math.hypot(dx, dy);
+  }
+
   // Un detector nuevo por video: el seguimiento no arrastra nada del anterior.
   async function crearDetector(alAvanzar = () => {}) {
     const { vision, archivos, modelo } = await preparar(alAvanzar);
@@ -62,9 +71,9 @@
     });
     let detector;
     try { detector = await crear("GPU"); } catch { detector = await crear("CPU"); }
-    let ultimo = -1;
+    let ultimo = -1, volteados = 0;
     return {
-      // Devuelve los 33 puntos en píxeles, o null si no ve a nadie.
+      // Devuelve los 33 puntos en píxeles, o null si no ve a nadie (o lo ve de cabeza).
       detectar(video, segundos) {
         const ms = Math.max(ultimo + 1, Math.round(segundos * 1000));
         ultimo = ms;
@@ -72,7 +81,11 @@
         const puntos = r.landmarks && r.landmarks[0];
         if (!puntos) return null;
         const w = video.videoWidth, h = video.videoHeight;
-        return puntos.map((p) => [p.x * w, p.y * h, p.visibility ?? 1]);
+        const lista = puntos.map((p) => [p.x * w, p.y * h, p.visibility ?? 1]);
+        if (!deCabeza(lista)) { volteados = 0; return lista; }
+        // Olvida lo que venía siguiendo y busca a la persona otra vez, sin insistir en cada cuadro.
+        if (volteados++ % 8 === 2) detector.setOptions({ numPoses: 1 }).catch(() => {});
+        return null;
       },
       cerrar() { try { detector.close(); } catch { /* ya cerrado */ } },
     };
@@ -126,16 +139,20 @@
     // Las primeras detecciones tardan mucho más; se hacen con el video quieto para
     // no perder el comienzo de la serie.
     if (video.currentTime > 0) { video.currentTime = 0; await evento(video, "seeked", 3000).catch(() => {}); }
+    let costoInicial = 0;
     for (let k = 0; k < 4 && !senal.cancelado; k++) {
+      const antes = performance.now();
       detector.detectar(video, 0);
+      costoInicial = performance.now() - antes;
       await new Promise((ok) => setTimeout(ok));
     }
 
     // Lo normal es reproducir y medir cada cuadro. Si el navegador no entrega
-    // cuadros (pestaña oculta o sin soporte), se avanza a saltos de 1/20 s.
+    // cuadros (pestaña oculta o sin soporte) o el equipo es lento, se avanza a saltos:
+    // tarda más, pero no se pierde ninguna parte de la serie.
     let termino = false;
-    if ("requestVideoFrameCallback" in video && !document.hidden) {
-      video.playbackRate = 1;
+    if ("requestVideoFrameCallback" in video && !document.hidden && costoInicial < LENTO * 1.5) {
+      video.playbackRate = costoInicial > 90 ? 0.25 : 1;
       termino = await new Promise((ok) => {
         let vigia, listo = false;
         const costos = []; // los primeros cuadros son lentos mientras arranca la tarjeta gráfica
@@ -149,8 +166,9 @@
           medir(meta.mediaTime);
           costos.push(performance.now() - antes);
           // Si el equipo no alcanza, se reproduce más lento para no perder cuadros.
-          if (total % 15 === 0) {
-            const costo = costos.splice(0).sort((a, b) => a - b)[7];
+          if (total === 5 || total % 15 === 0) {
+            const costo = costos.splice(0).sort((a, b) => a - b).at(total === 5 ? 2 : 7) || 0;
+            if (costo > LENTO) { cerrar(false); return; }
             video.playbackRate = costo > 90 ? 0.25 : costo > 45 ? 0.5 : 1;
           }
           if (meta.mediaTime >= fin) { cerrar(true); return; }
@@ -164,8 +182,9 @@
       });
     }
     if (!termino && !senal.cancelado) {
-      let t = cuadros.length ? cuadros[cuadros.length - 1].t + 0.05 : 0;
-      for (; t < fin && !senal.cancelado; t += 0.05) {
+      const paso = 1 / 15;
+      let t = cuadros.length ? cuadros[cuadros.length - 1].t + paso : 0;
+      for (; t < fin && !senal.cancelado; t += paso) {
         video.currentTime = t;
         await evento(video, "seeked", 3000);
         medir(t);

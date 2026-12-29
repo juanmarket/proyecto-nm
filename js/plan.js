@@ -91,10 +91,11 @@
 
   function guardarPlan(nuevo) {
     plan = limpiarPlan(nuevo);
-    almacen.guardar("nm.plan", plan);
+    const guardado = almacen.guardar("nm.plan", plan);
     pintarRutina();
     pintarDieta();
     if (window.NM.diario) window.NM.diario.pintar(); // los objetivos pueden haber cambiado
+    return guardado;
   }
 
   const copia = (o) => JSON.parse(JSON.stringify(o));
@@ -159,10 +160,8 @@
   // registrada en el orden del plan.
   function sesionSiguiente() {
     const dias = plan.rutina.dias;
-    const borrador = almacen.leer("nm.borrador", null);
-    if (borrador && borrador.planActualizado === plan.actualizado && dias[borrador.dia]) {
-      return { dia: borrador.dia, etiqueta: "Sesión a medias", boton: "Continuar sesión" };
-    }
+    const aMedias = dias.map((_, d) => ({ d, b: borradorDe(d) })).filter((x) => x.b).sort((x, y) => (y.b.tocada || 0) - (x.b.tocada || 0))[0];
+    if (aMedias) return { dia: aMedias.d, etiqueta: "Sesión a medias", boton: "Continuar sesión" };
     const ultima = S.todas()[0];
     const i = ultima ? dias.findIndex((d) => d.titulo === ultima.dia) : -1;
     for (let k = 1; k <= dias.length; k++) {
@@ -186,10 +185,9 @@
   function htmlHero(sig, dia) {
     const { titulo, sub } = partirTitulo(dia.titulo);
     const conFoto = dia.ejercicios.find((b) => U.fotos(b.id));
-    const quitar = "this.closest('.hero').classList.add('hero--sin-foto')";
     return `
       <section class="hero${conFoto ? "" : " hero--sin-foto"}" aria-label="Sesión que toca">
-        <div class="hero__foto">${conFoto ? `<img src="${esc(U.fotos(conFoto.id).inicio)}" alt="" onerror="${quitar}">` : ""}</div>
+        <div class="hero__foto">${conFoto ? `<img src="${esc(U.fotos(conFoto.id).inicio)}" alt="" data-si-falla="hero--sin-foto .hero">` : ""}</div>
         <div class="hero__capa">
           <p class="hero__etiqueta">${esc(sig.etiqueta)}</p>
           <h2 class="hero__titulo${titulo.length > 10 ? " hero__titulo--largo" : ""}">${esc(titulo)}</h2>
@@ -213,7 +211,7 @@
           ${ultimaHTML(b)}
         </div>
         ${f ? `<button type="button" class="bloque__foto" ${datos} aria-label="Ver ejemplo de ${esc(b.nombre)}">
-          <img src="${esc(f.inicio)}" alt="" loading="lazy" onerror="this.parentElement.remove()"></button>` : ""}
+          <img src="${esc(f.inicio)}" alt="" loading="lazy" data-si-falla="quitar .bloque__foto"></button>` : ""}
       </li>`;
   }
 
@@ -265,7 +263,7 @@
       ${plan.rutina.notas ? `
         <details class="panel consejos notas-rutina">
           <summary><h2>Notas de la rutina</h2></summary>
-          <p class="notas-plan">${esc(plan.rutina.notas)}</p>
+          <div class="notas-plan">${htmlNotas(plan.rutina.notas)}</div>
         </details>` : ""}`;
   }
 
@@ -376,9 +374,9 @@
     cont.addEventListener("submit", (ev) => {
       ev.preventDefault();
       const base = plan || planVacio();
-      guardarPlan({ ...base, rutina: edRutina });
+      const ok = guardarPlan({ ...base, rutina: edRutina });
       terminarEdicionRutina();
-      aviso("Rutina guardada");
+      if (ok) aviso("Rutina guardada");
     });
 
     cont.addEventListener("click", (ev) => {
@@ -429,13 +427,29 @@
   // ---------- Registro de sesión ----------
   // Se guarda un borrador en cuanto se anota algo, así no se pierde nada si
   // se cierra la ventana a mitad del entrenamiento.
+  // Hay un borrador por día de la rutina: { "título del día": sesión }.
   const dialogoSesion = $("#sesion");
   let sesion = null;
+
+  function leerBorradores() {
+    const b = almacen.leer("nm.borrador", null);
+    if (!b || typeof b !== "object") return {};
+    if (!Array.isArray(b.ejercicios)) return b;
+    const dia = plan && plan.rutina.dias[b.dia]; // formato anterior: un solo borrador
+    return dia ? { [dia.titulo]: b } : {};
+  }
+  // El borrador de un día sirve mientras ese día tenga los mismos ejercicios,
+  // aunque se haya cambiado otra parte del plan.
+  function borradorDe(d) {
+    const dia = plan.rutina.dias[d], b = leerBorradores()[dia.titulo];
+    const sirve = b && Array.isArray(b.ejercicios) && b.ejercicios.length === dia.ejercicios.length &&
+      b.ejercicios.every((ej, i) => ej && ej.id === dia.ejercicios[i].id && Array.isArray(ej.series));
+    return sirve ? { ...b, dia: d } : null;
+  }
 
   function nuevaSesion(d) {
     return {
       dia: d,
-      planActualizado: plan.actualizado,
       fecha: hoyISO(),
       ejercicios: plan.rutina.dias[d].ejercicios.map((b) => {
         // Se propone el peso del objetivo de hoy; las repeticiones las anota la persona.
@@ -449,12 +463,26 @@
     };
   }
 
-  const guardarBorrador = () => almacen.guardar("nm.borrador", sesion);
+  const tituloSesion = () => plan.rutina.dias[sesion.dia].titulo;
+  function guardarBorrador() {
+    sesion.tocada = Date.now();
+    almacen.guardar("nm.borrador", { ...leerBorradores(), [tituloSesion()]: sesion });
+  }
+  function borrarBorrador() {
+    const { [tituloSesion()]: _, ...otros } = leerBorradores();
+    if (Object.keys(otros).length) almacen.guardar("nm.borrador", otros); else localStorage.removeItem("nm.borrador");
+  }
+
+  // Qué se escribe en la casilla del peso: kilos, lastre opcional o nada (bandas).
+  function pistaPeso(id, nombre) {
+    const equipo = U.ejercicio(id).equipoEn;
+    return equipo === "body weight" ? "lastre" : equipo.includes("band") || /banda/i.test(nombre) ? "sin kg" : "kg";
+  }
+  const llevaPeso = (id, nombre) => pistaPeso(id, nombre) === "kg" && (Boolean(U.ejercicio(id).nombreEn) || /mancuerna|barra|goblet|disco/i.test(nombre));
 
   function htmlSeries(ej, e) {
     const b = plan.rutina.dias[sesion.dia].ejercicios[e];
-    const equipo = U.ejercicio(ej.id).equipoEn;
-    const pistaKg = equipo === "body weight" ? "lastre" : equipo.includes("band") || /banda/i.test(b.nombre) ? "sin kg" : "kg";
+    const pistaKg = pistaPeso(ej.id, b.nombre);
     const meta = objetivo(b);
     return ej.series.map((s, k) => {
       // Repeticiones objetivo de esta serie: se muestran como guía y la casilla
@@ -525,21 +553,17 @@
   }
 
   function abrirSesion(d) {
-    const borrador = almacen.leer("nm.borrador", null);
-    const ejercicios = plan.rutina.dias[d].ejercicios;
-    const valido = borrador && borrador.dia === d && borrador.planActualizado === plan.actualizado &&
-      Array.isArray(borrador.ejercicios) && borrador.ejercicios.length === ejercicios.length &&
-      borrador.ejercicios.every((ej, i) => ej.id === ejercicios[i].id);
-    sesion = valido ? borrador : nuevaSesion(d);
+    const borrador = borradorDe(d);
+    sesion = borrador || nuevaSesion(d);
     pintarSesion();
     dialogoSesion.showModal();
-    if (valido) aviso("Recuperamos tu borrador");
+    if (borrador) aviso(borrador.fecha === hoyISO() ? "Recuperamos lo que llevabas" : `Recuperamos lo que anotaste el ${U.diaMes(borrador.fecha)}. Revisa la fecha.`);
     const primero = dialogoSesion.querySelector('input[data-campo="reps"]');
     if (primero) primero.focus();
   }
 
   function terminarSesion() {
-    localStorage.removeItem("nm.borrador");
+    borrarBorrador();
     sesion = null;
     dialogoSesion.close();
   }
@@ -558,6 +582,9 @@
         .map((s) => ({ kg: s.kg > 0 && s.kg <= 1000 ? s.kg : null, reps: s.reps })),
     })).filter((ej) => ej.series.length);
     if (!ejercicios.length) { aviso(dia.ejercicios.every((b) => b.movilidad) ? "Marca al menos un ejercicio" : "Anota las repeticiones de al menos una serie"); return; }
+    // Sin el peso no se puede calcular el objetivo de la próxima vez.
+    const sinPeso = ejercicios.filter((ej) => !ej.movilidad && ej.series.every((s) => !s.kg) && llevaPeso(ej.id, ej.nombre)).map((ej) => ej.nombre);
+    if (sinPeso.length && !confirm(`No anotaste los kilos en: ${sinPeso.join(", ")}. Sin ese dato la app no sabrá cuándo subirte el peso. ¿Guardar así?`)) return;
     const nueva = {
       id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
       fecha, dia: dia.titulo, creada: new Date().toISOString(), ejercicios,
@@ -565,7 +592,7 @@
     const soloMovilidad = ejercicios.every((ej) => ej.movilidad);
     const conPrevio = ejercicios.filter((ej) => !ej.movilidad).map((ej) => [S.ultima(ej.id), ej]).filter(([previo]) => previo);
     const mejoras = conPrevio.filter(([previo, ej]) => S.supera(previo, ej)).length;
-    if (!S.agregar(nueva)) { aviso("No se pudo guardar en este navegador"); return; }
+    if (!S.agregar(nueva)) { aviso("No se pudo guardar: el navegador no tiene espacio o no lo permite. Tu borrador sigue aquí.", true); return; }
     terminarSesion();
     pintarRutina();
     window.NM.app.dibujarCargas();
@@ -616,7 +643,8 @@
     });
     dialogoSesion.addEventListener("submit", (ev) => { ev.preventDefault(); guardarSesion(); });
     dialogoSesion.addEventListener("close", () => {
-      if (sesion && localStorage.getItem("nm.borrador")) aviso("Guardado como borrador");
+      if (sesion && plan.rutina.dias[sesion.dia] && borradorDe(sesion.dia)) aviso("Guardado como borrador");
+      sesion = null;
       pintarRutina(); // actualiza la sesión que toca (a medias o siguiente)
     });
   }
@@ -633,6 +661,27 @@
 
   let editandoDieta = false;
   let edDieta = null;
+
+  // Las notas son texto plano: los renglones en mayúsculas pasan a títulos y los «- » o «1. » a listas.
+  function htmlNotas(texto) {
+    let html = "", lista = "";
+    const cerrar = () => { if (lista) html += `</${lista}>`; lista = ""; };
+    for (const linea of String(texto).split(/\r?\n/).map((l) => l.trim())) {
+      const punto = linea.match(/^(-|\d+[.)]) +(.+)$/);
+      if (punto) {
+        const tipo = punto[1] === "-" ? "ul" : "ol";
+        if (lista !== tipo) { cerrar(); html += `<${tipo}>`; lista = tipo; }
+        html += `<li>${esc(punto[2])}</li>`;
+        continue;
+      }
+      cerrar();
+      if (!linea) continue;
+      const titulo = linea.length > 3 && linea === linea.toUpperCase() && /[A-ZÁÉÍÓÚÑ]/.test(linea);
+      html += titulo ? `<h3>${esc(linea.charAt(0) + linea.slice(1).toLowerCase())}</h3>` : `<p>${esc(linea)}</p>`;
+    }
+    cerrar();
+    return html;
+  }
 
   function pintarDieta() {
     const cont = $("#dieta-vista");
@@ -659,11 +708,11 @@
           return `<div class="metrica">
             <p class="metrica__etiqueta">${etiqueta}</p>
             <p class="metrica__valor">${obj != null ? fmt(obj) : "—"}<small>${u}</small></p>
-            ${hayDatos ? `<p class="metrica__detalle">El ejemplo suma ${fmt(total[k])} ${u}</p>` : ""}
+            ${hayDatos ? `<p class="metrica__detalle">El ejemplo suma ${fmt(total[k])}\u00a0${u}</p>` : ""}
           </div>`;
         }).join("")}
       </div>
-      ${dieta.notas ? `<div class="panel notas-plan"><h2>Guía</h2><p>${esc(dieta.notas)}</p></div>` : ""}
+      ${dieta.notas ? `<div class="panel notas-plan"><h2>Guía</h2>${htmlNotas(dieta.notas)}</div>` : ""}
       ${dieta.comidas.length ? '<h2 class="comidas__titulo">Comidas</h2>' : ""}
       <div class="comidas">
         ${dieta.comidas.map((c) => {
@@ -777,9 +826,9 @@
       ev.preventDefault();
       // Quita filas de alimento vacías antes de guardar.
       edDieta.comidas.forEach((c) => { c.alimentos = c.alimentos.filter((a) => String(a.nombre).trim()); });
-      guardarPlan({ ...(plan || planVacio()), dieta: edDieta });
+      const ok = guardarPlan({ ...(plan || planVacio()), dieta: edDieta });
       terminarEdicionDieta();
-      aviso("Dieta guardada");
+      if (ok) aviso("Dieta guardada");
     });
     cont.addEventListener("click", (ev) => {
       const b = ev.target.closest("[data-accion]");
@@ -827,8 +876,7 @@
     ].filter(Boolean).join(" y ");
     const reemplaza = plan && ((traeRutina && plan.rutina.dias.length) || (traeDieta && plan.dieta.comidas.length));
     if (reemplaza && !confirm(`Vas a cargar ${partes}. Reemplazará lo que tienes ahora en esa parte; lo demás y tu historial de cargas se mantienen. ¿Continuar?`)) return;
-    guardarPlan(nuevo);
-    aviso(`Importado: ${partes}`);
+    if (guardarPlan(nuevo)) aviso(`Importado: ${partes}`);
   }
 
   // Enlace directo: index.html?plan=planes/archivo.json carga ese plan desde la

@@ -10,7 +10,7 @@ Una sola persona, su dueño. Usa la app casi siempre en el celular, a una mano. 
 
 - En la mañana, al pesarse en ayunas: anota el peso en segundos.
 - Al mediodía y después de comer: anota lo que comió (corrientazo fuera de casa) y mira cuánta proteína y calorías le faltan.
-- En la noche, entre 6 y 10 pm, entrenando en casa con mancuernas: consulta el ejercicio, anota series entre descansos con el teléfono apoyado en el banco, y cada semana toma fotos de progreso.
+- Entrenando en casa con mancuernas: consulta el ejercicio, anota series entre descansos con el teléfono apoyado en el banco, y cada semana toma fotos de progreso.
 
 No es técnico y escribe corto. Quiere saber qué hacer ahora, no explorar menús.
 

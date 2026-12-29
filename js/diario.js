@@ -114,9 +114,23 @@
   }
 
   function agregar(nuevas) {
+    alDia();
+    diario = limpiarDiario(almacen.leer("nm.diario", {})); // otra pestaña pudo anotar algo
+    const antes = diario[fecha];
     diario[fecha] = entradas().concat(nuevas.map((e) => ({ id: nuevoId(), ...e })));
-    guardarDiario();
+    const guardado = guardarDiario();
+    if (!guardado) { if (antes) diario[fecha] = antes; else delete diario[fecha]; }
     pintar();
+    return guardado;
+  }
+
+  // Si la app quedó abierta de un día a otro, «hoy» pasa al día nuevo.
+  function alDia() {
+    const hoy = hoyISO();
+    if (hoy === hoyPintado) return false;
+    if (fecha === hoyPintado) fecha = hoy;
+    hoyPintado = hoy;
+    return true;
   }
 
   // Últimas entradas distintas de cualquier día, para repetirlas con un toque.
@@ -327,11 +341,8 @@
 
   function pintar() {
     const abiertos = { alimentos: Boolean($("#diario-alimentos", raiz) && $("#diario-alimentos", raiz).open), semana: Boolean($("#diario-semana", raiz) && $("#diario-semana", raiz).open) };
+    alDia();
     const hoy = hoyISO();
-    if (hoy !== hoyPintado) {
-      if (fecha === hoyPintado) fecha = hoy;
-      hoyPintado = hoy;
-    }
     const lista = entradas(), total = totales(lista), obj = objetivos();
     const rec = recientes();
     raiz.innerHTML = `
@@ -414,15 +425,15 @@
     }
     if ((b = t("[data-comida]"))) {
       const c = window.NM.plan.obtener().dieta.comidas[Number(b.dataset.comida)];
-      agregar(c.alimentos.filter((a) => a.kcal != null).map((a) => ({
+      const ok = agregar(c.alimentos.filter((a) => a.kcal != null).map((a) => ({
         nombre: a.nombre, cantidad: a.cantidad, kcal: a.kcal, proteina: a.proteina || 0, carbohidratos: a.carbohidratos || 0, grasas: a.grasas || 0,
       })));
-      aviso(`Añadido: ${c.nombre}`);
+      if (ok) aviso(`Añadido: ${c.nombre}`);
       return;
     }
     if ((b = t("[data-reciente]"))) {
       const e = recientes()[Number(b.dataset.reciente)];
-      if (e) { const { id, ...resto } = e; agregar([resto]); aviso("Añadido"); }
+      if (e) { const { id, ...resto } = e; if (agregar([resto])) aviso("Añadido"); }
       return;
     }
     if ((b = t("[data-editar-alimento]"))) { editando = b.dataset.editarAlimento; pintar(); $("#n-nombre", raiz).focus(); return; }
@@ -453,14 +464,13 @@
       const a = alimentos.find((x) => x.id === sel.alimento);
       const cantidad = num(sel.cantidad);
       if (!a || !cantidad) { aviso("Escribe una cantidad"); return; }
-      agregar([calcular(a, cantidad, sel.unidad)]);
-      aviso("Añadido");
+      if (agregar([calcular(a, cantidad, sel.unidad)])) aviso("Añadido");
     } else if (forma === "rapido") {
       const nombre = $("#r-nombre", raiz).value.trim();
       const kcal = num($("#r-kcal", raiz).value);
       if (!nombre || kcal == null) return;
-      agregar([{ nombre, cantidad: "", kcal: Math.round(kcal), ...Object.fromEntries(["proteina", "carbohidratos", "grasas"].map((k) => [k, r1(num($(`#r-${k}`, raiz).value) || 0)])) }]);
-      aviso("Añadido");
+      const ok = agregar([{ nombre, cantidad: "", kcal: Math.round(kcal), ...Object.fromEntries(["proteina", "carbohidratos", "grasas"].map((k) => [k, r1(num($(`#r-${k}`, raiz).value) || 0)])) }]);
+      if (ok) aviso("Añadido");
     } else if (forma === "nuevo-alimento") {
       const datos = {
         id: editando || nuevoId(),
@@ -474,11 +484,14 @@
       if (i >= 0) alimentos[i] = nuevo; else alimentos.push(nuevo);
       editando = null;
       sel.alimento = nuevo.id; sel.cantidad = "1"; sel.unidad = "porcion";
-      guardarAlimentos();
+      const ok = guardarAlimentos();
       pintar();
-      aviso("Alimento guardado");
+      if (ok) aviso("Alimento guardado");
     }
   });
+
+  // Al volver a la app un día nuevo, se muestra el día nuevo.
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && alDia()) pintar(); });
 
   pintar();
 

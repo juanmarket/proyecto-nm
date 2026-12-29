@@ -20,6 +20,7 @@
   function persistir() {
     try {
       localStorage.setItem(CLAVE, JSON.stringify(sesiones));
+      window.NM.util.proteger();
       return true;
     } catch {
       return false;
@@ -33,20 +34,19 @@
     return sesiones.slice().sort(porFecha).reverse();
   }
 
-  function agregar(sesion) {
-    sesiones.push(sesion);
-    return persistir();
+  // Parte siempre de lo guardado (otra pestaña pudo añadir algo) y, si no se
+  // pudo escribir, vuelve a como estaba para no duplicar al reintentar.
+  function cambiar(fn) {
+    const antes = sesiones;
+    sesiones = fn(leer());
+    if (persistir()) return true;
+    sesiones = antes;
+    return false;
   }
-
-  function borrar(id) {
-    sesiones = sesiones.filter((s) => s.id !== id);
-    return persistir();
-  }
-
-  function reemplazar(lista) {
-    sesiones = lista;
-    return persistir();
-  }
+  const agregar = (sesion) => cambiar((l) => [...l, sesion]);
+  const borrar = (id) => cambiar((l) => l.filter((s) => s.id !== id));
+  const reemplazar = (lista) => cambiar(() => lista);
+  const corregir = (id, ejercicios) => cambiar((l) => l.map((s) => (s.id === id ? { ...s, ejercicios } : s)));
 
   function valida(s) {
     return s && typeof s.id === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s.fecha) && Array.isArray(s.ejercicios) &&
@@ -188,7 +188,7 @@
 
   window.NM = window.NM || {};
   window.NM.sesiones = {
-    todas, agregar, borrar, reemplazar, valida, historial, ultima,
+    todas, agregar, borrar, corregir, reemplazar, valida, historial, ultima,
     sugerencia, supera, mejor, ejerciciosRegistrados,
   };
 })();

@@ -1,1 +1,4 @@
 .claude/
+# Copias con datos y fotos personales: nunca se publican
+proyecto-nm-copia-*.json
+plan-nm-*.json

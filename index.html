@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- La página no puede enviar datos a otros servidores: ni videos, ni fotos, ni registros. -->
-  <meta http-equiv="Content-Security-Policy" content="connect-src 'self' blob: data:">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://raw.githubusercontent.com; media-src 'self' blob:; connect-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#ffffff">
   <meta name="color-scheme" content="light">
   <link rel="manifest" href="manifest.webmanifest">
@@ -90,7 +91,7 @@
       </details>
       <div class="seccion__acciones seccion__acciones--pie" id="rutina-opciones">
         <button type="button" class="boton boton--icono boton--texto" id="imprimir-rutina">Imprimir rutina</button>
-        <label class="boton boton--icono boton--texto">Importar plan<input type="file" id="importar-plan" accept="application/json,.json" hidden></label>
+        <label class="boton boton--icono boton--texto">Importar plan<input type="file" id="importar-plan" accept="application/json,.json" class="sr"></label>
         <button type="button" class="boton boton--icono boton--texto" id="exportar-plan">Exportar plan</button>
       </div>
     </section>
@@ -127,7 +128,7 @@
           <button type="button" class="pestana" data-pose="espalda">Espalda</button>
         </div>
         <div class="fotos-barra__acciones">
-          <label class="boton boton--icono boton--texto">Subir foto<input type="file" id="subir-foto" accept="image/*" hidden></label>
+          <label class="boton boton--icono boton--texto">Subir foto<input type="file" id="subir-foto" accept="image/*" class="sr"></label>
           <button type="button" class="boton boton--primario" id="tomar-foto">Tomar foto</button>
         </div>
       </div>
@@ -174,7 +175,7 @@
             <label class="buscador">
               <span class="sr">Buscar ejercicio</span>
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
-              <input type="search" id="buscar" placeholder="Buscar: sentadilla, press, dominada…" autocomplete="off">
+              <input type="search" id="buscar" placeholder="Ej.: sentadilla, press…" autocomplete="off">
             </label>
             <label class="selector">
               <span>Zona</span>
@@ -215,7 +216,7 @@
           </label>
           <label class="selector">
             <span>Peso (kg)</span>
-            <input type="number" id="p-peso" step="0.1" min="20" max="400" inputmode="decimal">
+            <input type="number" id="p-peso" step="0.01" min="20" max="400" inputmode="decimal">
           </label>
           <details class="medidas-form">
             <summary>Medidas en cm <em>opcional</em></summary>
@@ -269,12 +270,13 @@
           </div>
           <div class="panel">
             <h2>Copia de seguridad</h2>
-            <p class="cargas__resumen">Todo se guarda solo en este navegador. Descarga una copia de vez en cuando (incluye plan, pesos, sesiones y fotos) por si cambias de teléfono o se borran los datos.</p>
+            <p class="cargas__resumen">Todo se guarda solo en este navegador. Descarga una copia cada semana o dos: es lo único que te salva si cambias de teléfono o el navegador borra los datos. Trae tus fotos, así que guárdala en un lugar privado.</p>
+            <p id="copia-estado"></p>
             <div class="respaldo">
               <button type="button" class="boton boton--icono" id="exportar">Descargar copia</button>
               <label class="boton boton--icono boton--texto">
                 Restaurar copia
-                <input type="file" id="importar" accept="application/json,.json" hidden>
+                <input type="file" id="importar" accept="application/json,.json" class="sr">
               </label>
             </div>
           </div>
@@ -284,7 +286,7 @@
   </main>
 
   <footer class="pie">
-    <p>Datos de ejercicios: <a href="https://github.com/hasaneyldrm/exercises-dataset" target="_blank" rel="noopener">exercises-dataset</a> (MIT) © 2026 Hasan Emir Yıldırım. Nombres traducidos al español para este proyecto. Fotos de ejemplo: <a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener">free-exercise-db</a> (dominio público). Detección del cuerpo: <a href="https://github.com/google-ai-edge/mediapipe" target="_blank" rel="noopener">MediaPipe</a> (Apache 2.0) © Google.</p>
+    <p>Datos de ejercicios: <a href="https://github.com/hasaneyldrm/exercises-dataset" target="_blank" rel="noopener">exercises-dataset</a> (MIT) © 2026 Hasan Emir Yıldırım. Nombres traducidos al español para este proyecto. Fotos de ejemplo: <a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener">free-exercise-db</a> (fotos de sus autores, para uso personal). Detección del cuerpo: <a href="https://github.com/google-ai-edge/mediapipe" target="_blank" rel="noopener">MediaPipe</a> (Apache 2.0) © Google.</p>
     <p>Esta herramienta es orientativa y no reemplaza la indicación de un profesional de la salud.</p>
   </footer>
 
@@ -305,7 +307,7 @@
       <label class="buscador selector-ej__buscar">
         <span class="sr">Buscar ejercicio</span>
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
-        <input type="search" id="selector-buscar" placeholder="Buscar: press banca, sentadilla…" autocomplete="off">
+        <input type="search" id="selector-buscar" placeholder="Ej.: press banca…" autocomplete="off">
       </label>
       <ul class="selector-ej__lista" id="selector-lista"></ul>
     </div>
@@ -375,6 +377,7 @@
 
   <script src="data/ejercicios.js"></script>
   <script src="data/fotos.js"></script>
+  <script src="data/referencia.js"></script>
   <script src="js/util.js"></script>
   <script src="js/sesiones.js"></script>
   <script src="js/mapa.js"></script>
@@ -384,6 +387,9 @@
   <script src="js/fotos.js"></script>
   <script src="js/tecnica-motor.js"></script>
   <script src="js/tecnica-ejercicios.js"></script>
+  <script src="js/tecnica-correcciones.js"></script>
+  <script src="js/tecnica-comparar.js"></script>
+  <script src="js/tecnica-lineas.js"></script>
   <script src="js/tecnica-pose.js"></script>
   <script src="js/tecnica.js"></script>
 </body>

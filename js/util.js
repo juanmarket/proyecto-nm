@@ -40,19 +40,40 @@
     return sumarDias(iso, -((f.getDay() + 6) % 7));
   }
 
+  // Como popover queda por encima de cualquier ventana o cámara abierta.
+  const conPopover = "popover" in HTMLElement.prototype;
   let temporizadorAviso;
-  function aviso(texto) {
+  function aviso(texto, error = false) {
     let el = $(".aviso");
     if (!el) {
       el = document.createElement("div");
       el.className = "aviso";
       el.setAttribute("role", "status");
-      document.body.append(el);
+      if (conPopover) el.popover = "manual";
+    }
+    // Una ventana modal deja inactivo lo que está fuera: el aviso va dentro de ella.
+    const ventanas = document.querySelectorAll("dialog[open]");
+    const casa = ventanas[ventanas.length - 1] || document.body;
+    if (el.parentElement !== casa) casa.append(el);
+    if (conPopover) {
+      if (el.matches(":popover-open")) el.hidePopover();
+      el.showPopover();
     }
     el.textContent = texto;
-    el.classList.add("visible");
+    requestAnimationFrame(() => el.classList.add("visible"));
     clearTimeout(temporizadorAviso);
-    temporizadorAviso = setTimeout(() => el.classList.remove("visible"), 2400);
+    temporizadorAviso = setTimeout(() => {
+      el.classList.remove("visible");
+      temporizadorAviso = setTimeout(() => { if (conPopover && el.isConnected && el.matches(":popover-open")) el.hidePopover(); }, 300);
+    }, error || texto.length > 45 ? 5000 : 2400);
+  }
+
+  // Pide al navegador que no borre los datos si falta espacio o pasan días sin abrir la app.
+  let protegido = false;
+  function proteger() {
+    if (protegido || !navigator.storage || !navigator.storage.persist) return;
+    protegido = true;
+    navigator.storage.persist().catch(() => {});
   }
 
   const almacen = {
@@ -60,8 +81,12 @@
       try { return JSON.parse(localStorage.getItem(clave)) ?? def; } catch { return def; }
     },
     guardar(clave, valor) {
-      try { localStorage.setItem(clave, JSON.stringify(valor)); return true; } catch {
-        aviso("No se pudo guardar en este navegador");
+      try {
+        localStorage.setItem(clave, JSON.stringify(valor));
+        proteger();
+        return true;
+      } catch {
+        aviso("No se pudo guardar: el navegador no tiene espacio o no lo permite", true);
         return false;
       }
     },
@@ -73,7 +98,7 @@
     document.body.append(a);
     a.click();
     a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setTimeout(() => URL.revokeObjectURL(url), 60000); // en iPhone la descarga espera a que la aceptes
   }
 
   const slug = (t) => normalizar(t).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -98,17 +123,43 @@
   function htmlFotos(id, nombre) {
     const f = fotos(id);
     if (!f) return "";
-    const quitar = "this.closest('.demo').remove()";
     return `
       <figure class="demo">
         <div class="demo__marco">
-          <img src="${esc(f.inicio)}" alt="Posición inicial de ${esc(nombre)}" onerror="${quitar}">
-          <img src="${esc(f.fin)}" alt="Posición final de ${esc(nombre)}" class="demo__fin" onerror="${quitar}">
+          <img src="${esc(f.inicio)}" alt="Posición inicial de ${esc(nombre)}" data-si-falla="quitar .demo">
+          <img src="${esc(f.fin)}" alt="Posición final de ${esc(nombre)}" class="demo__fin" data-si-falla="quitar .demo">
           <span class="demo__fase" aria-hidden="true"><b>Inicio</b><b>Fin</b></span>
         </div>
         ${f.aprox ? '<figcaption>La foto muestra una variante parecida, no exactamente este ejercicio.</figcaption>' : ""}
       </figure>`;
   }
+
+  // Una imagen que no carga quita su bloque, o le pone una clase: data-si-falla="quitar .demo".
+  document.addEventListener("error", (ev) => {
+    const orden = ev.target.dataset && ev.target.dataset.siFalla;
+    if (!orden) return;
+    const [accion, sel] = orden.split(" "), el = ev.target.closest(sel);
+    if (!el) return;
+    if (accion === "quitar") el.remove(); else el.classList.add(accion);
+  }, true);
+
+  // Con una cámara a pantalla completa abierta, el resto de la página no recibe foco.
+  function aislar(el, activo) {
+    [...document.body.children].forEach((x) => { if (x !== el && !x.classList.contains("aviso")) x.inert = activo; });
+  }
+
+  // Si otra pestaña guardó algo, esta tiene datos viejos: se recarga en cuanto no interrumpa.
+  let atrasada = false;
+  function ponerseAlDia() {
+    if (atrasada && !$("dialog[open], #envivo:not([hidden]), #camara:not([hidden]), .informe, .analizando, .editor")) location.reload();
+  }
+  window.addEventListener("storage", (ev) => {
+    if (!/^nm\.(plan|sesiones|progreso|progresion|diario|alimentos|tecnica)$/.test(ev.key || "")) return;
+    atrasada = true;
+    ponerseAlDia();
+  });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) ponerseAlDia(); });
+  window.addEventListener("hashchange", ponerseAlDia);
 
   const ICONOS = {
     cerrar: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
@@ -119,7 +170,7 @@
 
   window.NM = window.NM || {};
   window.NM.util = {
-    $, esc, normalizar, numero, kgTxt, formatoSeries, hoyISO, fechaDe, fechaCorta, diaMes, sumarDias, lunesDe, aviso, almacen,
+    $, esc, normalizar, numero, kgTxt, formatoSeries, hoyISO, fechaDe, fechaCorta, diaMes, sumarDias, lunesDe, aviso, almacen, proteger, aislar,
     descargarJSON, slug, ejercicio, fotos, htmlFotos, ICONOS,
   };
 })();

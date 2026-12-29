@@ -1,7 +1,7 @@
 """Genera data/fotos.js: qué fotos de free-exercise-db corresponden a cada ejercicio.
 
 free-exercise-db (https://github.com/yuhonas/free-exercise-db) publica dos fotos
-por ejercicio (inicio y fin) bajo Unlicense (dominio público).
+por ejercicio (inicio y fin) (datos bajo Unlicense; el autor de las fotos no está claro, ver README).
 
 Emparejamiento:
   1. scripts/fotos_manual.json: hecho a mano, tiene prioridad. Sus fotos se

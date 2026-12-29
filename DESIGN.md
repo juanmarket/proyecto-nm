@@ -66,7 +66,11 @@ Trazado en `scripts/construir_iconos.py`, que genera el SVG y los PNG. El monogr
 
 ## Entrenador
 
-El informe de técnica es un panel negro único: video con el esqueleto, fases, repeticiones y curva. Amarillo para lo que se mide (huesos del lado cercano, curva, números); blanco translúcido para lo secundario. Los números del video (1, 2, 3) coinciden con los de la lista. Cada estado lleva signo, palabra y color. Sin nota cuando la cámara está mal puesta.
+El informe de técnica es un panel negro único: video con el esqueleto, fases, repeticiones y curva. Las líneas del cuerpo dicen cómo va cada parte en ese instante: verde `#35d07f` bien, amarillo casi, rojo `#ff4b4b` corregir (más gruesa y con su aviso escrito, para no depender solo del color), blanco sin calificar. La punteada verde es hasta dónde debería ir; solo una corrección a la vez. Amarillo también para la curva y los números; blanco translúcido para lo secundario. Los números del video (1, 2, 3) coinciden con los de la lista. Cada estado lleva signo, palabra y color, y al tocarlo dice su límite y de dónde sale. Sin nota cuando la cámara está mal puesta.
+
+Cada corrección dice tres cosas en este orden: qué hacer en una frase corta, **qué pasó** (lado, dirección y medida en la peor repetición) y **qué hacer** para arreglarlo, con el botón «Ver el momento». Nada de frases que no digan qué parte del cuerpo mover. Las medidas con signo se escriben «11 cm por debajo», nunca «-11 cm».
+
+«Tú y la referencia» va en panel claro: tu figura en tinta sólida y la referencia punteada en verde `#12a05c`, con el largo de tus propios huesos. Cada diferencia se lee primero en palabras («mucho más doblada») y después en grados. Siempre dice de cuántas personas sale la referencia, o que es una sola foto.
 
 ## Movimiento y accesibilidad
 

@@ -209,13 +209,15 @@
       if (!ex[k + 1]) for (let i = pico; i < c.n; i++) if (u[i] < u[b]) b = i;
       const sube = u[pico] - u[a], baja = u[pico] - u[b];
       if (baja < sube * 0.6) continue; // quedó a medias
+      // «cerrada»: ya dejó de bajar, o ya empezó la siguiente aunque bajara menos.
+      // En vivo solo se cuenta y corrige entonces; antes, la bajada estaría a medias.
       // Inicio, sostén y final sin contar los ratos quietos entre repeticiones.
       let ini = a, fin = b, p0 = pico, p1 = pico;
       while (ini < pico && u[ini + 1] <= u[a] + sube * BORDE) ini++;
       for (let i = pico; i <= b; i++) if (u[i] <= u[b] + baja * BORDE) { fin = i; break; }
       for (let i = ini; i <= pico; i++) if (u[i] >= u[pico] - sube * BORDE) { p0 = i; break; }
       while (p1 < fin && u[p1 + 1] >= u[pico] - baja * BORDE) p1++;
-      reps.push({ a, b, ini, pico, fin, p0, p1, amplitud: Math.min(sube, baja), cerrada: baja >= sube * 0.85 });
+      reps.push({ a, b, ini, pico, fin, p0, p1, amplitud: Math.min(sube, baja), cerrada: Boolean(ex[k + 2]) || (baja >= sube * 0.85 && c.n - 1 - b >= FPS * 0.25) });
     }
     // Fuera: movimientos de preparación (mucho más cortos que el resto, demasiado
     // rápidos o lentos, o caminando).
@@ -234,7 +236,55 @@
   }
   const estadoDe = (puntos) => (puntos >= 80 ? "bien" : puntos >= 45 ? "regular" : "corregir");
 
+  // Resultado de una comprobación en toda la repetición, según el momento en que cuenta.
+  function medir(q, c, r) {
+    if (q.valor) return q.valor(c, r);
+    const mira = (i, l) => q.mira(c, i, l), [bien, mal] = q.escala;
+    if (q.tipo === "pico") return r.en(mira, r.pico);
+    if (q.tipo === "base") return Math[bien > mal ? "max" : "min"](r.en(mira, r.ini), r.en(mira, r.fin));
+    if (q.tipo === "limite") return bien > mal ? r.min(mira) : r.max(mira);
+    if (q.tipo === "sube") return Math.max(0, r.max(mira) - mira(r.ini, r.lado));
+    if (q.tipo === "retorno") return Math.max(0, r.max(mira, r.p1, mitadDelRegreso(r)) - r.en(mira, r.pico));
+    return r.rango(mira); // cambio
+  }
+  const mitadDelRegreso = (r) => Math.round(r.p1 + (r.fin - r.p1) * 0.5);
+
+  // Punto de partida para medir cuánto se movió algo: como empezó o, si varía hacia los
+  // dos lados, el extremo más cercano a como empezó. Así, donde más se aleja, coincide con la nota.
+  function referencia(q, c, r) {
+    r.refs = r.refs || {};
+    if (r.refs[q.id] === undefined) {
+      const mira = (i, l) => q.mira(c, i, l);
+      if (q.tipo === "retorno") r.refs[q.id] = r.en(mira, r.pico);
+      else {
+        const v0 = mira(r.ini, r.lado);
+        if (q.tipo === "sube") r.refs[q.id] = v0;
+        else { const a = r.min(mira), b = r.max(mira); r.refs[q.id] = Math.abs(v0 - a) <= Math.abs(v0 - b) ? a : b; }
+      }
+    }
+    return r.refs[q.id];
+  }
+
+  // Cuadro donde mejor se ve lo que midió la comprobación: para explicarlo y mostrarlo.
+  function momento(q, c, r) {
+    if (q.tipo === "pico") return r.pico;
+    if (!q.mira) return q.id === "pausa" ? r.pico : Math.round((r.pico < (r.ini + r.fin) / 2 ? r.p1 + r.fin : r.ini + r.p0) / 2);
+    const mira = (i) => q.mira(c, i, r.lado), [bien, mal] = q.escala;
+    if (q.tipo === "base") return (mira(r.ini) >= mira(r.fin)) === (bien > mal) ? r.ini : r.fin;
+    const ref = q.tipo === "limite" ? 0 : referencia(q, c, r);
+    const cuanto = (i) => { const v = mira(i) - ref; return q.tipo === "cambio" ? Math.abs(v) : bien > mal ? -v : v; };
+    const [a, b] = q.tipo === "retorno" ? [r.p1, mitadDelRegreso(r)] : [r.ini, r.fin];
+    let mejor = a;
+    for (let i = a; i <= b; i++) if (cuanto(i) > cuanto(mejor)) mejor = i;
+    return mejor;
+  }
+
   // cuadros: puntos por cuadro; ej: definición del ejercicio; opciones: { altura }
+  // Nadie baja un peso en 0,1 segundos ni gira la espalda 200° en una repetición: es el
+  // detector, que perdió una articulación por un instante. Se calla en vez de corregir eso.
+  const QUIETAS = ["torso", "cuerpo-recto", "ladeo", "codo-quieto", "cadera-pecho"];
+  const imposible = (q, v) => (q.unidad === "s" && v < 0.2) || (QUIETAS.includes(q.id) && q.unidad === "°" && v > 90);
+
   function analizar(cuadros, ej, opciones) {
     if (!cuadros || cuadros.length < 10) return { error: "sin-persona" };
     const c = crearContexto(cuadros, opciones.altura || 170);
@@ -299,12 +349,14 @@
       r.min = (fn, a, b) => percentil(r.lista(fn, a, b), 0.02);
       r.rango = (fn, a, b) => r.max(fn, a, b) - r.min(fn, a, b);
 
+      // Hay ejercicios donde el cuerpo tapa una articulación: esas medidas se callan, no se inventan.
+      const fiable = r.fiable = !ej.confiable || ej.confiable(c, r);
       r.pruebas = ej.pruebas.map((q) => {
-        const visible = (q.usa || []).every((p) => c.vis(p, r.ini, r.fin, r.lado) >= 0.45);
-        const valor = visible ? q.valor(c, r) : NaN;
-        if (!Number.isFinite(valor)) return { id: q.id, nombre: q.nombre, valor: null, puntos: null, estado: "sin-medir" };
+        const visible = (fiable || !q.tapado) && (q.usa || []).every((p) => c.vis(p, r.ini, r.fin, r.lado) >= 0.45);
+        const valor = visible ? medir(q, c, r) : NaN;
+        if (!Number.isFinite(valor) || imposible(q, valor)) return { id: q.id, nombre: q.nombre, valor: null, puntos: null, estado: "sin-medir" };
         const puntos = puntuar(valor, q.escala);
-        return { id: q.id, nombre: q.nombre, valor, unidad: q.unidad, puntos, estado: estadoDe(puntos) };
+        return { id: q.id, nombre: q.nombre, valor, unidad: q.unidad, puntos, estado: estadoDe(puntos), i: momento(q, c, r) };
       });
       const medidas = r.pruebas.map((x, j) => ({ ...x, peso: ej.pruebas[j].peso || 1 })).filter((x) => x.puntos !== null);
       const pesos = medidas.reduce((s, x) => s + x.peso, 0);
@@ -313,12 +365,24 @@
       r.puntos = pesos >= posibles / 2 ? Math.round(medidas.reduce((s, x) => s + x.puntos * x.peso, 0) / pesos) : null;
     });
 
+    // Si la cámara perdió el cuerpo en más de un tercio de la serie, no se califica ni se corrige nada.
+    if (reps.filter((r) => r.fiable).length < reps.length * 2 / 3) {
+      reps.forEach((r) => {
+        r.puntos = null;
+        r.pruebas = r.pruebas.map(({ id, nombre }) => ({ id, nombre, valor: null, puntos: null, estado: "sin-medir" }));
+      });
+    }
+
     // Resumen por comprobación en toda la serie.
     const resumen = ej.pruebas.map((q, j) => {
-      const v = reps.map((r) => r.pruebas[j]).filter((x) => x.puntos !== null);
+      const v = reps.map((r) => ({ ...r.pruebas[j], n: r.n })).filter((x) => x.puntos !== null);
       if (!v.length) return { id: q.id, nombre: q.nombre, puntos: null };
+      const [bien, mal] = q.escala;
+      const peor = v.reduce((a, b) => ((bien > mal ? b.valor < a.valor : b.valor > a.valor) ? b : a));
       return {
-        id: q.id, nombre: q.nombre, consejo: q.consejo, voz: q.voz, peso: q.peso || 1, unidad: q.unidad,
+        id: q.id, nombre: q.nombre, peso: q.peso || 1, unidad: q.unidad, regla: q,
+        // La repetición donde más se notó: { n, valor, i }
+        peor: { n: peor.n, valor: peor.valor, i: peor.i },
         puntos: Math.round(promedio(v.map((x) => x.puntos))), valor: promedio(v.map((x) => x.valor)),
         fallan: v.filter((x) => x.estado !== "bien").length, de: v.length,
       };
@@ -352,5 +416,5 @@
   const indiceEn = (an, t) => limitar(Math.round((t - an.c.t0) * FPS), 0, an.c.n - 1);
 
   window.NM = window.NM || {};
-  window.NM.motor = { analizar, velocidadEn, indiceEn, PUNTOS, FPS, _: { extremos, suavizar, percentil } };
+  window.NM.motor = { analizar, crearContexto, puntuar, estadoDe, mitadDelRegreso, referencia, velocidadEn, indiceEn, PUNTOS, FPS, _: { extremos, suavizar, percentil } };
 })();

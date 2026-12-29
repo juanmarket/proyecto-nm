@@ -88,7 +88,7 @@
     $("#galeria").innerHTML = lista.length
       ? [...lista].reverse().map((f) => `
         <li>
-          <button type="button" class="galeria__item" data-ver="${f.id}">
+          <button type="button" class="galeria__item" data-ver="${esc(f.id)}">
             <img src="${url(f)}" alt="${esc(nombrePose(f.pose))} del ${esc(fechaCorta(f.fecha))}" loading="lazy">
             <span>${esc(etiquetaFoto(f))}</span>
           </button>
@@ -105,7 +105,7 @@
     if (!lista.some((f) => f.id === antesId)) antesId = lista[0].id;
     if (!lista.some((f) => f.id === despuesId)) despuesId = lista[lista.length - 1].id;
     const antes = lista.find((f) => f.id === antesId), despues = lista.find((f) => f.id === despuesId);
-    const opciones = (sel) => lista.map((f) => `<option value="${f.id}" ${f.id === sel ? "selected" : ""}>${esc(etiquetaFoto(f))}</option>`).join("");
+    const opciones = (sel) => lista.map((f) => `<option value="${esc(f.id)}" ${f.id === sel ? "selected" : ""}>${esc(etiquetaFoto(f))}</option>`).join("");
     const dias = Math.round((new Date(despues.fecha) - new Date(antes.fecha)) / 864e5);
     panel.innerHTML = `
       <div class="grafica__cabecera">
@@ -218,6 +218,7 @@
   async function abrirCamara() {
     focoPrevio = document.activeElement;
     cam.raiz.hidden = false;
+    U.aislar(cam.raiz, true);
     document.documentElement.classList.add("sin-scroll");
     modoRevision(false);
     ponerFantasma();
@@ -232,6 +233,7 @@
     detenerFlujo();
     pendiente = null;
     cam.raiz.hidden = true;
+    U.aislar(cam.raiz, false);
     document.documentElement.classList.remove("sin-scroll");
     if (focoPrevio) focoPrevio.focus();
   }
@@ -313,10 +315,9 @@
     };
     try {
       await guardar(foto);
-      // Pide al navegador no borrar las fotos si falta espacio.
-      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+      U.proteger();
     } catch {
-      aviso("No se pudo guardar la foto (¿poco espacio?)");
+      aviso("No se pudo guardar la foto (¿poco espacio?)", true);
       return;
     }
     cerrarCamara();
@@ -332,6 +333,7 @@
       bitmap.close && bitmap.close();
       focoPrevio = document.activeElement;
       cam.raiz.hidden = false;
+      U.aislar(cam.raiz, true);
       document.documentElement.classList.add("sin-scroll");
       ponerFantasma();
       pintarControles();
@@ -359,30 +361,35 @@
       </div>
       <img class="foto-vista__img" src="${url(f)}" alt="${esc(nombrePose(f.pose))} del ${esc(fechaCorta(f.fecha))}">
       <div class="detalle__pie">
-        <button type="button" class="boton" data-usar="antes" data-id="${f.id}">Usar como «antes»</button>
-        <button type="button" class="boton" data-usar="despues" data-id="${f.id}">Usar como «después»</button>
-        <button type="button" class="boton boton--texto boton--peligro" data-borrar-foto="${f.id}">Borrar</button>
+        <button type="button" class="boton" data-usar="antes" data-id="${esc(f.id)}">Usar como «antes»</button>
+        <button type="button" class="boton" data-usar="despues" data-id="${esc(f.id)}">Usar como «después»</button>
+        <button type="button" class="boton boton--texto boton--peligro" data-borrar-foto="${esc(f.id)}">Borrar</button>
       </div>`;
     dialogoFoto.showModal();
   }
 
   // ---------- Copia de seguridad ----------
-  const aDataURL = (blob) => new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(blob); });
+  const aDataURL = (blob) => new Promise((ok, mal) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => mal(r.error); r.readAsDataURL(blob); });
 
   async function exportar() {
-    const todas = await leerTodas().catch(() => []);
+    const todas = await leerTodas(); // si falla, quien llama avisa: una copia sin fotos no puede pasar por completa
     return Promise.all(todas.map(async ({ blob, ...resto }) => ({ ...resto, datos: await aDataURL(blob) })));
   }
 
   async function importar(lista) {
-    const validas = lista.filter((f) => f && typeof f.datos === "string" && f.datos.startsWith("data:image/") &&
-      POSES.some((p) => p.id === f.pose) && /^\d{4}-\d{2}-\d{2}$/.test(f.fecha));
-    await operar("readwrite", (st) => st.clear());
-    for (const { datos, ...resto } of validas) {
-      const blob = await (await fetch(datos)).blob();
-      await guardar({ id: String(resto.id), pose: resto.pose, fecha: resto.fecha, creada: String(resto.creada || new Date().toISOString()), ancho: resto.ancho, alto: resto.alto, blob });
+    const validas = lista.filter((f) => f && typeof f.datos === "string" && /^data:image\/(jpeg|png|webp);/.test(f.datos) &&
+      /^[\w-]{1,40}$/.test(f.id) && POSES.some((p) => p.id === f.pose) && /^\d{4}-\d{2}-\d{2}$/.test(f.fecha));
+    // Sin fotos en la copia, las de este dispositivo se quedan como están.
+    if (!validas.length) return 0;
+    const listas = [];
+    for (const f of validas) {
+      const blob = await (await fetch(f.datos)).blob();
+      listas.push({ id: f.id, pose: f.pose, fecha: f.fecha, creada: String(f.creada || new Date().toISOString()), ancho: Number(f.ancho) || 0, alto: Number(f.alto) || 0, blob });
     }
+    // Todo en una sola operación: si algo falla, las fotos anteriores siguen intactas.
+    await operar("readwrite", (st) => { st.clear(); listas.forEach((f) => st.put(f)); });
     await recargar();
+    return listas.length;
   }
 
   // ---------- Eventos ----------

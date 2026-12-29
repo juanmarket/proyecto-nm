@@ -18,7 +18,7 @@
       if (a.dataset.seccion === actual) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     });
-    if (actual === "progreso") dibujarProgreso();
+    if (actual === "progreso") { ponerHoy(); dibujarProgreso(); }
     if (actual === "fotos" && window.NM.fotos) window.NM.fotos.mostrar();
     if (window.NM.tecnica) window.NM.tecnica.mostrar(actual === "tecnica");
     if (actual === "dieta" && window.NM.diario) window.NM.diario.pintar();
@@ -295,7 +295,7 @@
     el.innerHTML =
       metrica("Promedio semanal", numero(ult.promedio), "kg", `Semana del ${esc(U.diaMes(ult.lunes))} · ${n} ${n === 1 ? "pesaje" : "pesajes"}`) +
       (previa
-        ? metrica("Vs. semana anterior", signo(ult.promedio - previa.promedio), "kg", `Antes: ${numero(previa.promedio)} kg`)
+        ? metrica(semanasEntre(previa, ult) === 1 ? "Vs. semana anterior" : `Vs. semana del ${esc(U.diaMes(previa.lunes))}`, signo(ult.promedio - previa.promedio), "kg", `Antes: ${numero(previa.promedio)} kg`)
         : metrica("Vs. semana anterior", "—", "", "Necesitas 2 semanas")) +
       (ritmo != null
         ? metrica("Ritmo", signo(ritmo, 2), "kg/sem", `${numero(Math.abs(ritmo) / ult.promedio * 100)} % de tu peso por semana`)
@@ -323,7 +323,9 @@
     const d = puntos.map((p, i) => `${i ? "L" : "M"}${x(p.fecha).toFixed(1)},${y(p.valor).toFixed(1)}`).join("");
     const area = `${d}L${x(puntos[puntos.length - 1].fecha).toFixed(1)},${H - m.b}L${x(puntos[0].fecha).toFixed(1)},${H - m.b}Z`;
     const etiquetasX = [puntos[0], puntos[Math.floor((puntos.length - 1) / 2)], puntos[puntos.length - 1]]
-      .filter((p, i, arr) => arr.findIndex((q) => q.fecha === p.fecha) === i);
+      .filter((p, i, arr) => arr.findIndex((q) => q.fecha === p.fecha) === i)
+      // La del medio sobra si queda pegada a una de las puntas (en el celular se enciman).
+      .filter((p, i, arr) => arr.length < 3 || i !== 1 || Math.min(x(p.fecha) - x(arr[0].fecha), x(arr[2].fecha) - x(p.fecha)) > 210);
     const ultimo = puntos.length - 1;
     const titulo = (p) => `${esc(p.titulo || fechaCorta(p.fecha))}: ${kgTxt(p.valor)} ${unidad}`;
     return `
@@ -440,16 +442,16 @@
       </div>
       ${medidas ? `<h3 class="estadisticas__titulo">Medidas</h3><ul class="medidas-resumen">${medidas}</ul>` : ""}
       <h3 class="estadisticas__titulo">Semana a semana</h3>
-      <div class="tabla-scroll">
+      <div class="tabla-scroll tabla-scroll--semanas">
         <table class="tabla">
-          <thead><tr><th>Semana del</th><th>Peso prom.</th><th>Cambio</th><th>Pesajes</th><th>Sesiones</th><th>Series</th></tr></thead>
+          <thead><tr><th>Semana del</th><th>Peso prom.</th><th>Cambio</th><th class="solo-ancho">Pesajes</th><th>Sesiones</th><th>Series</th></tr></thead>
           <tbody>
             ${filas.map((w) => `
               <tr>
                 <td>${esc(U.diaMes(w.lunes))}${w === filas[0] && w.lunes === U.lunesDe(hoyISO()) ? ' <span class="nota">(en curso)</span>' : ""}</td>
                 <td>${w.promedio != null ? `${numero(w.promedio)} kg` : "—"}</td>
                 <td>${w.cambio != null ? `${signo(w.cambio)} kg` : "—"}</td>
-                <td>${w.pesos.length || "—"}</td>
+                <td class="solo-ancho">${w.pesos.length || "—"}</td>
                 <td>${w.sesiones || "—"}</td>
                 <td>${w.series || "—"}</td>
               </tr>`).join("")}
@@ -460,6 +462,56 @@
 
   // ---------- Progreso: cargas por ejercicio y sesiones ----------
   const nombreEj = (id, respaldo) => U.ejercicio(id, respaldo).nombre;
+
+  // Detalle de una sesión guardada, para leer o para corregir lo anotado.
+  function htmlDetalleSesion(s) {
+    return `
+      <ul class="sesion__detalle">${s.ejercicios.map((e) => `
+        <li><span>${esc(e.nombre || nombreEj(e.id))}</span><span>${e.movilidad ? "Hecho" : esc(formatoSeries(e.series))}</span></li>`).join("")}
+      </ul>
+      <div class="sesion__acciones">
+        ${s.ejercicios.some((e) => !e.movilidad) ? '<button type="button" class="borrar" data-corregir-sesion>Corregir</button>' : ""}
+        <button type="button" class="borrar" data-borrar-sesion="${esc(s.id)}">Borrar sesión</button>
+      </div>`;
+  }
+  function htmlCorregirSesion(s) {
+    return `
+      <form class="corregir" data-form-sesion novalidate>
+        ${s.ejercicios.map((e, i) => (e.movilidad ? "" : `
+          <fieldset>
+            <legend>${esc(e.nombre || nombreEj(e.id))}</legend>
+            <div class="serie-fila serie-fila--cabecera" aria-hidden="true"><span>Serie</span><span>kg</span><span>Reps</span></div>
+            ${e.series.map((x, k) => `
+              <div class="serie-fila">
+                <span class="serie-num">${k + 1}</span>
+                <input type="number" inputmode="decimal" step="0.25" min="0" max="1000" value="${x.kg ?? ""}" data-e="${i}" data-s="${k}" data-campo="kg" aria-label="Serie ${k + 1}: kilos" placeholder="sin kg">
+                <input type="number" inputmode="numeric" step="1" min="0" max="200" value="${x.reps}" data-e="${i}" data-s="${k}" data-campo="reps" aria-label="Serie ${k + 1}: repeticiones">
+              </div>`).join("")}
+          </fieldset>`)).join("")}
+        <p class="bloque__meta">Una serie sin repeticiones se quita.</p>
+        <div class="acciones-fila">
+          <button type="button" class="boton boton--texto boton--icono" data-cancelar-sesion>Cancelar</button>
+          <button type="submit" class="boton boton--primario boton--icono">Guardar cambios</button>
+        </div>
+      </form>`;
+  }
+  function guardarCorreccion(form) {
+    const caja = form.closest("[data-sesion]"), s = S.todas().find((x) => x.id === caja.dataset.sesion);
+    if (!s) return;
+    const ejercicios = s.ejercicios.map((e, i) => (e.movilidad ? e : {
+      ...e,
+      series: e.series.map((_, k) => {
+        const v = (campo) => parseFloat($(`[data-e="${i}"][data-s="${k}"][data-campo="${campo}"]`, form).value);
+        const kg = v("kg"), reps = Math.round(v("reps"));
+        return { kg: kg > 0 && kg <= 1000 ? kg : null, reps: reps > 0 && reps <= 200 ? reps : 0 };
+      }).filter((x) => x.reps),
+    })).filter((e) => e.movilidad || e.series.length);
+    if (!ejercicios.length) { aviso("Deja al menos una serie, o borra la sesión"); return; }
+    if (!S.corregir(s.id, ejercicios)) { aviso("No se pudo guardar el cambio", true); return; }
+    dibujarProgreso();
+    window.NM.plan.repintar();
+    aviso("Sesión corregida");
+  }
 
   function dibujarCargas() {
     const select = $("#cargas-ejercicio");
@@ -509,10 +561,7 @@
               <span><strong>${esc(s.dia)}</strong> · ${esc(fechaCorta(s.fecha))}</span>
               <span class="bloque__meta">${s.ejercicios.length} ejercicios · ${s.ejercicios.reduce((n, e) => n + (e.movilidad ? 0 : e.series.length), 0)} series</span>
             </summary>
-            <ul class="sesion__detalle">${s.ejercicios.map((e) => `
-              <li><span>${esc(e.nombre || nombreEj(e.id))}</span><span>${e.movilidad ? "Hecho" : esc(formatoSeries(e.series))}</span></li>`).join("")}
-            </ul>
-            <button type="button" class="borrar" data-borrar-sesion="${esc(s.id)}">Borrar sesión</button>
+            <div data-sesion="${esc(s.id)}">${htmlDetalleSesion(s)}</div>
           </details>
         </li>`).join("")}
       </ul>`;
@@ -526,23 +575,50 @@
     dibujarEstadisticas(sem);
     dibujarHistorial();
     dibujarCargas();
+    dibujarCopia();
   }
 
   function guardarProgreso() {
-    almacen.guardar("nm.progreso", registros);
+    const guardado = almacen.guardar("nm.progreso", registros);
     dibujarProgreso();
+    return guardado;
+  }
+  // Antes de cambiar algo se parte de lo guardado: otra pestaña pudo añadir registros.
+  const releer = () => { registros = almacen.leer("nm.progreso", []).filter(esRegistro); };
+
+  // La fecha del formulario sigue al día de hoy aunque la app quede abierta de un día a otro.
+  let hoyPuesto = "";
+  function ponerHoy(forzar) {
+    const campo = $("#p-fecha"), hoy = hoyISO();
+    campo.max = hoy;
+    if (forzar || !campo.value || campo.value === hoyPuesto) campo.value = hoy;
+    hoyPuesto = hoy;
   }
 
   // ---------- Copia de seguridad completa ----------
   async function exportarTodo() {
     aviso("Preparando copia…");
-    const fotos = window.NM.fotos ? await window.NM.fotos.exportar() : [];
+    let fotos = [];
+    try { fotos = await window.NM.fotos.exportar(); } catch {
+      if (!confirm("No se pudieron leer tus fotos. ¿Descargar la copia sin fotos?")) return;
+    }
     U.descargarJSON({
       tipo: "nm-copia", version: 3, exportado: new Date().toISOString(),
       progreso: registros, plan: window.NM.plan.obtener(), progresion: window.NM.plan.ajustes(), sesiones: S.todas(), fotos,
       ...(window.NM.diario ? window.NM.diario.exportar() : {}),
-      tecnica: window.NM.tecnica.exportar(),
+      ...(window.NM.tecnica ? { tecnica: window.NM.tecnica.exportar() } : {}),
     }, `proyecto-nm-copia-${hoyISO()}.json`);
+    almacen.guardar("nm.copia", hoyISO());
+    dibujarCopia();
+  }
+
+  // Los datos viven solo en este navegador: recuerda cuándo fue la última copia.
+  function dibujarCopia() {
+    const el = $("#copia-estado"), ultima = almacen.leer("nm.copia", null);
+    const dias = ultima ? Math.round((U.fechaDe(hoyISO()) - U.fechaDe(ultima)) / 864e5) : null;
+    const hayDatos = registros.length > 0 || S.todas().length > 0;
+    el.className = `copia-estado${hayDatos && (dias === null || dias > 14) ? " copia-estado--pendiente" : ""}`;
+    el.textContent = dias === null ? "Aún no has descargado ninguna copia." : dias === 0 ? "Última copia: hoy." : `Última copia: hace ${dias} ${dias === 1 ? "día" : "días"}.`;
   }
 
   async function importarTodo(archivo) {
@@ -554,25 +630,31 @@
     const plan = datos.plan && datos.plan.tipo === "nm-plan" ? datos.plan : null;
     const hayDiario = datos.diario && typeof datos.diario === "object" && Object.keys(datos.diario).length > 0;
     if (!progreso.length && !sesiones.length && !fotos.length && !plan && !hayDiario) { aviso("Ese archivo no es una copia válida"); return; }
-    if (!confirm(`Se reemplazarán tus datos por la copia: ${progreso.length} registros de peso y medidas, ${sesiones.length} sesiones, ${fotos.length} fotos${plan ? " y tu plan" : ""}. ¿Continuar?`)) return;
+    if (!confirm(`Se reemplazarán tus datos por la copia: ${progreso.length} registros de peso y medidas, ${sesiones.length} sesiones, ${fotos.length} fotos${plan ? ", tu plan" : ""}${hayDiario ? ", tu diario de comidas" : ""}. ${fotos.length ? "" : "Las fotos de este dispositivo no se tocan. "}¿Continuar?`)) return;
+    // Las fotos van primero: son lo único que puede fallar por espacio y, si falla, no se toca nada más.
+    try { await window.NM.fotos.importar(fotos); } catch (e) {
+      console.error(e);
+      aviso("No se pudo restaurar: las fotos no caben o están dañadas. Tus datos siguen como estaban.", true);
+      return;
+    }
     registros = progreso;
-    S.reemplazar(sesiones);
+    let ok = S.reemplazar(sesiones);
     if (plan) window.NM.plan.reemplazar(plan);
     if (datos.progresion && typeof datos.progresion === "object") window.NM.plan.fijarAjustes(datos.progresion);
-    if (window.NM.fotos) await window.NM.fotos.importar(fotos);
     if (window.NM.diario && (datos.diario || datos.alimentos)) window.NM.diario.importar({ diario: datos.diario || {}, alimentos: datos.alimentos });
-    if (Array.isArray(datos.tecnica)) window.NM.tecnica.importar(datos.tecnica);
-    guardarProgreso();
+    if (Array.isArray(datos.tecnica) && window.NM.tecnica) window.NM.tecnica.importar(datos.tecnica);
+    ok = guardarProgreso() && ok;
     window.NM.plan.repintar();
-    aviso("Copia restaurada");
+    aviso(ok ? "Copia restaurada" : "La copia se restauró solo en parte: el navegador no tiene espacio", !ok);
   }
 
   function iniciarProgreso() {
-    $("#p-fecha").value = hoyISO();
-    $("#p-fecha").max = hoyISO();
+    ponerHoy(true);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) ponerHoy(); });
 
     $("#form-progreso").addEventListener("submit", (ev) => {
       ev.preventDefault();
+      ponerHoy();
       const fecha = $("#p-fecha").value;
       const nota = $("#p-nota").value.trim();
       const valores = {};
@@ -581,14 +663,15 @@
         if (v > 0) valores[k] = v;
       });
       if (!fecha || !Object.keys(valores).length) { aviso("Anota el peso o alguna medida"); return; }
+      releer();
       // Si ya hay un registro ese día, se completa en vez de reemplazarlo.
       const existente = registros.findIndex((r) => r.fecha === fecha);
       const registro = { ...(existente >= 0 ? registros[existente] : {}), fecha, ...valores, ...(nota ? { nota } : {}) };
       if (existente >= 0) registros[existente] = registro; else registros.push(registro);
-      guardarProgreso();
+      if (!guardarProgreso()) return;
       CAMPOS.forEach((k) => { $(`#p-${k}`).value = ""; });
       $("#p-nota").value = "";
-      $("#p-fecha").value = hoyISO();
+      ponerHoy(true);
       aviso(existente >= 0 ? "Registro actualizado" : "Registro guardado");
     });
 
@@ -601,12 +684,23 @@
       const b = ev.target.closest(".borrar");
       if (!b) return;
       if (!confirm(`¿Borrar el registro del ${fechaCorta(b.dataset.fecha)}?`)) return;
+      releer();
       registros = registros.filter((r) => r.fecha !== b.dataset.fecha);
       guardarProgreso();
     });
 
     $("#cargas-ejercicio").addEventListener("change", dibujarCargas);
+    $("#sesiones-lista").addEventListener("submit", (ev) => { ev.preventDefault(); guardarCorreccion(ev.target); });
     $("#sesiones-lista").addEventListener("click", (ev) => {
+      const caja = ev.target.closest("[data-sesion]");
+      const corregir = ev.target.closest("[data-corregir-sesion]");
+      if (caja && (corregir || ev.target.closest("[data-cancelar-sesion]"))) {
+        const s = S.todas().find((x) => x.id === caja.dataset.sesion);
+        if (!s) return;
+        caja.innerHTML = corregir ? htmlCorregirSesion(s) : htmlDetalleSesion(s);
+        $(corregir ? "input" : "[data-corregir-sesion]", caja).focus();
+        return;
+      }
       const b = ev.target.closest("[data-borrar-sesion]");
       if (!b) return;
       if (!confirm("¿Borrar esta sesión? No se puede deshacer.")) return;
@@ -645,4 +739,8 @@
   iniciarProgreso();
   // Otros módulos (plan, fotos) se cargan después de este archivo.
   document.addEventListener("DOMContentLoaded", mostrarSeccion);
+  // Permite abrir la app sin señal (ver sw.js).
+  if ("serviceWorker" in navigator && location.protocol !== "file:") {
+    window.addEventListener("load", () => navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch((e) => console.error(e)));
+  }
 })();

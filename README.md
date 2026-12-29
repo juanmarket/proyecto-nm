@@ -8,6 +8,8 @@ App personal para seguir mi transformación: rutina, dieta, fotos de progreso, p
 - **En el computador, sin internet:** doble clic en `index.html`. Ahí la cámara en vivo no está disponible; usa «Subir foto».
 - **Cargar un plan con un enlace:** `https://juanmarket.github.io/proyecto-nm/?plan=planes/ARCHIVO.json` importa ese archivo de la carpeta `planes/`.
 
+**Sin señal:** después de abrirla una vez con internet, la app abre sin conexión (`sw.js`). Con señal siempre pide la última versión.
+
 Para publicar cambios: `git push` a la rama `main`; GitHub Pages se actualiza solo en uno o dos minutos.
 
 En un dispositivo nuevo, la app carga sola la rutina y la dieta vigentes (las que indica `planes/actual.json`). Se puede añadir a la pantalla de inicio como una app.
@@ -18,11 +20,12 @@ Todo se guarda solo en el navegador donde la uses. Cada dispositivo tiene sus pr
 
 - **Rutina:** el plan de entrenamiento. Se edita con «Editar rutina» y se carga con «Importar plan». Cada día tiene «Registrar sesión» para anotar kg y repeticiones, con borrador automático.
 - **Sobrecarga progresiva:** a partir de la última sesión, cada ejercicio muestra el objetivo de hoy (mismo peso con una repetición más, subir peso al completar el rango, bajar si no se llega al mínimo, aviso de estancamiento). El salto de peso y el peso máximo se ajustan en la sección Rutina. La lógica está en `sugerencia()` de `js/sesiones.js`.
-- **Técnica (entrenador con cámara):** se graba o se sube una serie y la app dibuja el esqueleto, cuenta repeticiones, mide ángulos, tiempos y velocidad, pone nota y dice qué corregir. También funciona en vivo, con conteo y correcciones por voz.
-  - 15 ejercicios. Cada uno define desde dónde grabar y qué se revisa, en `js/tecnica-ejercicios.js`.
+- **Técnica (entrenador con cámara):** se graba o se sube una serie y la app dibuja el esqueleto, cuenta repeticiones, mide ángulos, tiempos y velocidad, pone nota y dice qué corregir. Pinta cada parte del cuerpo de verde, amarillo o rojo, marca con una línea punteada hasta dónde debería ir y explica de dónde sale cada criterio. También funciona en vivo, con conteo y correcciones por voz.
+  - Cada ejercicio define desde dónde grabar y qué se revisa, en `js/tecnica-ejercicios.js`. Lo que se dice al corregir (qué pasó, con lado y medida, y qué hacer) está en `js/tecnica-correcciones.js`.
+  - **Tú y la referencia:** compara tu postura con la de personas haciendo bien el ejercicio (`data/referencia.js`). En los ejercicios sin videos libres usa la foto de ejemplo, y el informe lo dice.
   - Todo se procesa en el dispositivo. La página tiene bloqueado el envío de datos a otros servidores (`connect-src` en `index.html`).
   - La primera vez descarga unos 21 MB; después queda guardado.
-  - Límites: los centímetros se estiman con la estatura; no ve la curva de la espalda; si el video está en diagonal no pone nota. Los umbrales son de criterio general, no una medición clínica.
+  - Límites: los centímetros se estiman con la estatura; no ve la curva de la espalda; si el video está en diagonal no pone nota. Sigue a una sola persona, así que no debe haber nadie más ni un espejo detrás. Los umbrales se ajustaron con esos mismos videos; no son una medición clínica.
 - **Dieta:**
   - Contador diario: se anota lo que se come (desde «Mis alimentos», una comida del plan o una entrada rápida) y muestra cuánto falta para los objetivos de calorías y proteína. Incluye repetir entradas recientes y el promedio de los últimos 7 días.
   - «Mis alimentos»: tabla propia con valores por 100 g o mL y una porción práctica. Empieza con los 13 alimentos de la tabla nutricional del usuario y 6 genéricos estimados.
@@ -54,6 +57,12 @@ El plan se arma en el chat con Claude y se entrega como un archivo `.json` que s
 | `js/tecnica.js` | Pantalla del entrenador: análisis, informe, modo en vivo e historial |
 | `js/tecnica-motor.js` | Cálculos: ángulos, repeticiones, velocidad y notas (sin pantalla) |
 | `js/tecnica-ejercicios.js` | Qué se mide en cada ejercicio, umbrales y consejos (editable) |
+| `js/tecnica-correcciones.js` | Textos de cada corrección: qué pasó y qué hacer (editable) |
+| `js/tecnica-lineas.js` | Líneas verdes, amarillas y rojas sobre el video |
+| `js/tecnica-comparar.js` | Tu postura frente a la de referencia |
+| `data/referencia.js` | Posturas y rangos de referencia; generado, no editar a mano |
+| `scripts/construir_referencia.cjs` | Regenera `data/referencia.js` a partir de posturas ya medidas |
+| `sw.js` | Permite abrir la app sin conexión. Al añadir un archivo a `index.html`, añadirlo también aquí |
 | `js/tecnica-pose.js` | Carga MediaPipe y recorre el video |
 | `vendor/mediapipe/` | MediaPipe Tasks Vision 0.10.35 y modelo Pose Landmarker Full. No actualizar a 1.x sin revisar: esas versiones envían estadísticas de uso a Google |
 | `js/mapa.js` | Mapa muscular en SVG |
@@ -81,4 +90,5 @@ python scripts/construir_datos.py
 - Datos e instrucciones: [exercises-dataset](https://github.com/hasaneyldrm/exercises-dataset), MIT, © 2026 Hasan Emir Yıldırım.
 - **No** se incluyen las imágenes ni los GIFs de ese dataset: son © Gym visual y requieren licencia propia.
 - Detección del cuerpo: [MediaPipe](https://github.com/google-ai-edge/mediapipe), Apache 2.0, © Google. Ver `vendor/mediapipe/LICENSE`.
-- Fotos de ejemplo: [free-exercise-db](https://github.com/yuhonas/free-exercise-db), publicado bajo Unlicense (dominio público). Ver `fuentes/LICENSE-free-exercise-db.txt`.
+- Fotos de ejemplo: [free-exercise-db](https://github.com/yuhonas/free-exercise-db), cuyos datos se publican bajo Unlicense. **Ojo con las fotos:** el propio proyecto advierte que no se debe asumir que sean de dominio público; no se sabe quién es el autor. Aquí se usan solo a modo personal; antes de darle otro uso a la app hay que reemplazarlas.
+- Referencia de técnica: medidas propias obtenidas de los videos de Sai Prashanth y otros, [Mendeley Data, DOI 10.17632/kgbb3yn47p.2](https://doi.org/10.17632/kgbb3yn47p.2), CC BY 4.0. Los videos no se incluyen.

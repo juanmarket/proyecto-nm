@@ -3,7 +3,7 @@
 (function () {
   "use strict";
 
-  const U = window.NM.util, M = window.NM.motor, T = window.NM.tecnicas, Pose = window.NM.pose;
+  const U = window.NM.util, M = window.NM.motor, T = window.NM.tecnicas, L = window.NM.lineas, C = window.NM.correcciones, K = window.NM.comparar, Pose = window.NM.pose;
   const { $, esc, aviso, almacen, fechaCorta, hoyISO, ICONOS, numero } = U;
   const vista = $("#tecnica-vista");
   const MARCAS = { bien: "✓", regular: "!", corregir: "✕", "sin-medir": "–" };
@@ -17,7 +17,7 @@
   let ocupado = false; // hay un análisis o un informe en pantalla
 
   function valido(h) {
-    return h && typeof h.id === "string" && /^\d{4}-\d{2}-\d{2}$/.test(h.fecha) && T.por(h.ejercicio) && Number.isFinite(h.reps);
+    return h && typeof h.id === "string" && /^\d{4}-\d{2}-\d{2}$/.test(h.fecha) && T.por(h.ejercicio) && Number.isFinite(h.reps) && (h.puntos == null || Number.isFinite(h.puntos));
   }
   const ejercicio = () => T.por(elegido) || T.LISTA[0];
   const medida = (v, unidad, signo) => {
@@ -25,6 +25,14 @@
     const n = unidad === "s" ? numero(v) : String(Math.round(v));
     return `${signo && Math.round(v) > 0 ? "+" : ""}${n === "-0" ? "0" : n}${unidad === "°" ? "°" : ` ${unidad}`}`;
   };
+
+  // Igual que `medida`, pero sin números negativos: «11 cm por debajo», no «-11 cm».
+  const enPalabras = (v, q) => (q.cero && Number.isFinite(v) && Math.round(v) ? `${Math.abs(Math.round(v))} cm ${q.cero[v < 0 ? 1 : 0]}` : medida(v, q.unidad));
+  function limiteVerde(q) {
+    const [bien, mal] = q.escala, v = mal + (bien - mal) * 0.8;
+    if (q.cero && v < 0) return `hasta ${enPalabras(v, q)}`;
+    return bien > mal ? `${enPalabras(v, q)} o más` : `hasta ${enPalabras(v, q)}`;
+  }
 
   // ---------- Inicio ----------
   function pintarInicio() {
@@ -65,10 +73,26 @@
         <ul>
           <li><strong>Mide:</strong> ángulos de las articulaciones, recorrido, tiempos de subida y bajada, velocidad y balanceo.</li>
           <li><strong>Los centímetros son aproximados:</strong> se calculan con tu estatura y proporciones promedio del cuerpo. Los ángulos no dependen de eso.</li>
+          <li><strong>Sigue a una sola persona:</strong> que no haya nadie más ni un espejo detrás de ti. Si el esqueleto se pinta sobre otra persona, ignora ese resultado y grábate de nuevo.</li>
           <li><strong>No ve la curva de la espalda</strong> ni cuánta fuerza haces. En peso muerto y remo, revisa tu espalda en el video.</li>
           <li><strong>El ángulo de la cámara importa mucho.</strong> Grabado en diagonal, los ángulos salen mal; la app te avisa y no pone nota.</li>
+          <li><strong>Los colores:</strong> verde está bien, amarillo casi, rojo hay que corregirlo. La línea punteada verde muestra hasta dónde deberías ir. En blanco, esa parte no se califica en ese momento.</li>
           <li><strong>La nota es una guía para compararte contigo mismo,</strong> no un examen. Si algo duele, para y consúltalo con tu entrenador o un médico.</li>
         </ul>
+      </details>
+      <details class="panel consejos">
+        <summary><h2>En qué se basa para decir si está bien</h2></summary>
+        <ul>
+          <li><strong>Son reglas, no una opinión:</strong> ubica tus articulaciones, mide ángulos y tiempos, y los compara con un límite fijo para cada ejercicio.</li>
+          <li><strong>Qué revisar</strong> sale de estudios sobre recorrido y ritmo, de guías y práctica de entrenadores y de lo que pide tu entrenador. Cada medida del informe dice cuál es su caso.</li>
+          <li><strong>Con quién te compara:</strong> en sentadilla, flexiones, curl, press de hombros, remo inclinado y tríceps, con voluntarios de un estudio grabados haciendo bien el ejercicio, medidos con este mismo entrenador. En los demás, con la foto de ejemplo o solo con las reglas; el informe te dice cuál.</li>
+          <li><strong>Los números exactos son de esta app.</strong> Ningún estudio dice «152 grados está bien y 138 mal». Se ajustaron midiendo a esos voluntarios; donde no hay videos libres son puntos de partida.</li>
+          <li><strong>Tiene margen de error.</strong> En un estudio con un modelo de la misma familia, el ángulo de la rodilla falló unos 7° en promedio. Por eso hay una zona amarilla entre el verde y el rojo.</li>
+          <li><strong>Los estudios no han probado</strong> que una técnica muy estricta haga crecer más. Sirve para trabajar el músculo que buscas y para que tus repeticiones sean comparables.</li>
+          <li><strong>Si tu entrenador te corrige distinto, hazle caso:</strong> te ve completo y conoce tu cuerpo.</li>
+        </ul>
+        <p class="bloque__meta">Referencia medida a partir de videos de Sai Prashanth y otros, <a href="https://doi.org/10.17632/kgbb3yn47p.2" target="_blank" rel="noopener noreferrer">Mendeley Data</a> (CC BY 4.0). Aquí solo hay medidas nuestras, no sus videos.</p>
+        <ul class="fuentes">${T.FUENTES.map(([n, u]) => `<li><a href="${u}" target="_blank" rel="noopener noreferrer">${esc(n)}</a></li>`).join("")}</ul>
       </details>`;
     pintarGuia();
     pintarHistorial();
@@ -120,8 +144,6 @@
   }
 
   // ---------- Dibujo sobre el video ----------
-  const HUESOS = [["hombro", "codo"], ["codo", "muneca"], ["hombro", "cadera"], ["cadera", "rodilla"], ["rodilla", "tobillo"], ["talon", "punta"]];
-  const TRAVESANOS = [["hombroI", "hombroD"], ["caderaI", "caderaD"]];
   const AMARILLO = "#fdda24", NEGRO = "#131313";
 
   function ajustarLienzo(lienzo) {
@@ -131,29 +153,8 @@
     return { g: lienzo.getContext("2d"), w, h, d };
   }
 
-  // punto(nombre) devuelve { x, y, v } en píxeles del video.
-  function dibujarEsqueleto(g, k, d, punto, lado, deFrente) {
-    const linea = (a, b, fuerte) => {
-      const p = punto(a), q = punto(b);
-      if (!p || !q || Math.min(p.v, q.v) < 0.35) return;
-      g.beginPath(); g.moveTo(p.x * k, p.y * k); g.lineTo(q.x * k, q.y * k);
-      g.lineCap = "round";
-      if (fuerte) { g.strokeStyle = "rgba(19,19,19,0.65)"; g.lineWidth = 7 * d; g.stroke(); }
-      g.strokeStyle = fuerte ? AMARILLO : "rgba(255,255,255,0.45)";
-      g.lineWidth = (fuerte ? 3.5 : 2) * d;
-      g.stroke();
-    };
-    const otro = lado === "I" ? "D" : "I";
-    HUESOS.forEach(([a, b]) => linea(a + otro, b + otro, deFrente));
-    TRAVESANOS.forEach(([a, b]) => linea(a, b, deFrente));
-    HUESOS.forEach(([a, b]) => linea(a + lado, b + lado, true));
-    (deFrente ? ["I", "D"] : [lado]).forEach((l) => ["hombro", "codo", "muneca", "cadera", "rodilla", "tobillo"].forEach((n) => {
-      const p = punto(n + l);
-      if (!p || p.v < 0.35) return;
-      g.beginPath(); g.arc(p.x * k, p.y * k, 4.5 * d, 0, Math.PI * 2);
-      g.fillStyle = "#fff"; g.fill(); g.lineWidth = 2 * d; g.strokeStyle = NEGRO; g.stroke();
-    }));
-  }
+  // Lector de puntos para un cuadro recién detectado.
+  const leer = (p) => (n) => { const q = p[M.PUNTOS[n]]; return { x: q[0], y: q[1], v: q[2] }; };
 
   // ---------- Analizar un archivo ----------
   async function procesar(archivo) {
@@ -204,7 +205,7 @@
             avance(f);
             const { g, w, h, d } = ajustarLienzo(lienzo);
             g.clearRect(0, 0, w, h);
-            if (p) dibujarEsqueleto(g, w / video.videoWidth, d, (n) => { const q = p[M.PUNTOS[n]]; return { x: q[0], y: q[1], v: q[2] }; }, "D", true);
+            if (p) L.dibujar(g, w / video.videoWidth, d, leer(p), { lado: "D", deFrente: true });
           },
         });
       } catch (e) {
@@ -240,6 +241,81 @@
   }
 
   // ---------- Informe ----------
+  const LEYENDA = `
+    <ul class="trazos" aria-label="Qué significan las líneas">
+      <li><i class="trazos__bien"></i>Bien</li><li><i class="trazos__regular"></i>Casi</li><li><i class="trazos__corregir"></i>Corregir</li>
+      <li><i class="trazos__guia"></i>Hasta dónde ir</li><li><i></i>Sin calificar ahora</li>
+    </ul>`;
+
+  // Los mismos límites que usan los colores, en palabras.
+  function limites(q) {
+    const [bien, mal] = q.escala, rojo = mal + (bien - mal) * 0.45;
+    return `Verde: ${limiteVerde(q)}. Rojo: ${bien > mal && !(q.cero && rojo < 0) ? "menos" : "más"} de ${enPalabras(rojo, q)}.`;
+  }
+  const enMinuscula = (t) => t.charAt(0).toLowerCase() + t.slice(1);
+  // Qué pasó en la repetición donde más se notó, con lado, dirección y medida.
+  const explicar = (an, q) => C.explicar(an, an.reps[q.peor.n - 1], q.regla, q.peor);
+  const cuantas = (q) => (q.fallan === q.de ? (q.de === 1 ? "En tu única repetición" : `En tus ${q.de} repeticiones`) : `En ${q.fallan} de ${q.de} repeticiones`);
+  // «Tú» contra el límite y contra gente que lo hace bien.
+  function contra(an, q) {
+    const texto = (v) => enPalabras(v, q.regla), r = K.rango(an.ej, q.id), n = K.de(an.ej);
+    return `
+      <dl class="contra">
+        <div><dt>Tú, repetición ${q.peor.n}</dt><dd>${texto(q.peor.valor)}</dd></div>
+        <div><dt>Bien</dt><dd>${limiteVerde(q.regla)}</dd></div>
+        ${r ? `<div><dt>${n.n} personas que lo hacen bien</dt><dd>${r[0] === r[1] ? texto(r[0]) : `${numero(r[0], q.unidad === "s" ? 1 : 0)}–${texto(r[1])}`}</dd></div>` : ""}
+      </dl>`;
+  }
+  function htmlCorreccion(an, q) {
+    const e = explicar(an, q);
+    return `
+      <li>
+        <p class="correcciones__nombre">${esc(e.voz)}</p>
+        <p><strong>Qué pasó:</strong> ${esc(e.que)}</p>
+        <p><strong>Qué hacer:</strong> ${esc(e.haz)}</p>
+        <p class="bloque__meta">${cuantas(q)}${q.de > 1 ? `; donde más se notó fue en la ${q.peor.n}` : ""}.</p>
+        ${contra(an, q)}
+        <button type="button" class="boton boton--icono" data-momento="${q.peor.i}">Ver el momento</button>
+      </li>`;
+  }
+
+  // «más doblada», «casi igual»: para leer la diferencia sin saber de ángulos.
+  function comoVa({ nombre, tu, ref }) {
+    const o = nombre === "codo" ? "o" : "a", d = tu - ref;
+    return Math.abs(d) <= 12 ? "casi igual" : `${Math.abs(d) > 30 ? "mucho " : ""}más ${d < 0 ? "doblad" : "estirad"}${o}`;
+  }
+  // Tu postura en los dos momentos clave, con la de referencia encima y la foto de ejemplo.
+  function htmlComparar(an, r) {
+    const { ej } = an, ref = K.de(ej), foto = fotoDe(ej);
+    if (an.vistaMal || an.puntos === null || (!ref && !foto)) return "";
+    const momento = (clave, nombre) => {
+      const i = r[clave], dif = K.diferencias(an, r, i, clave);
+      const lee = dif.map((d) => `${d.nombre} ${d.tu}° (referencia ${d.ref}°)`).join(", ");
+      return `
+        <figure class="comparar__momento">
+          <figcaption>${esc(nombre)}</figcaption>
+          <div>
+            <div class="comparar__figura" role="img" aria-label="Tu postura: ${esc(lee || nombre)}">${K.dibujo(an, r, i, clave)}</div>
+            ${foto ? `<img src="${foto.base}${foto[clave]}.jpg" alt="Foto de ejemplo: ${esc(nombre)}" loading="lazy" data-si-falla="quitar img">` : ""}
+          </div>
+          ${dif.map((d) => `<p>${d.nombre.charAt(0).toUpperCase()}${d.nombre.slice(1)}: <b>${comoVa(d)}</b>. Tú ${d.tu}°, referencia ${d.ref}°</p>`).join("")}
+        </figure>`;
+    };
+    return `
+      <h2>Tú y la referencia</h2>
+      <div class="comparar${foto ? "" : " comparar--sola"}">${momento("ini", ej.fases[0])}${momento("pico", ej.fases[2])}</div>
+      ${ref ? `<ul class="trazos trazos--clara"><li><i class="trazos__tu"></i>Tú, repetición ${r.n}</li><li><i class="trazos__guia"></i>Referencia</li></ul>` : ""}
+      <p class="bloque__meta">${!ref ? "Para este ejercicio aún no hay medidas de referencia: compárate con la foto."
+        : ref.fuente === "personas" ? `La referencia es la postura promedio de ${ref.n} personas haciéndolo bien (${ref.reps} repeticiones medidas con este mismo entrenador). Tu cuerpo puede tener otras proporciones: úsala como guía.`
+          : "La referencia es la postura de la foto de ejemplo, medida con este mismo entrenador. Es una sola persona: úsala como guía."}</p>`;
+  }
+  // Foto de ejemplo guardada en la app y cuál de las dos es el inicio.
+  function fotoDe(ej) {
+    const F = window.FOTOS_EJERCICIOS, dir = F && ej.foto && ej.foto[0];
+    if (!dir || !F.locales.includes(dir)) return null;
+    return { base: `${F.local}${dir}/`, ini: ej.foto[1], pico: 1 - ej.foto[1] };
+  }
+
   function fraseEsfuerzo(p) {
     if (p < 10) return ["Ritmo parejo", "La última repetición salió casi tan rápida como las primeras: probablemente te quedaban varias."];
     if (p < 30) return ["Buen esfuerzo", "Fuiste perdiendo velocidad de forma normal: seguramente te quedaban pocas repeticiones."];
@@ -250,7 +326,8 @@
     const { ej, reps } = an;
     const primero = an.corregir[0];
     const titular = an.vistaMal ? `Grábate ${ej.vista === "lado" ? "de lado" : "de frente"} para tener nota`
-      : primero ? `Lo primero: ${primero.voz.charAt(0).toLowerCase()}${primero.voz.slice(1)}` : "Serie limpia: nada importante que corregir";
+      : an.puntos === null ? "Conté tus repeticiones, pero no vi lo suficiente para dar nota"
+      : primero ? `Lo primero: ${enMinuscula(explicar(an, primero).voz)}` : "Serie limpia: nada importante que corregir";
     vista.innerHTML = `
       <div class="informe">
         <div class="panel panel--foco estudio">
@@ -264,7 +341,8 @@
             <p class="estudio__titular">${esc(titular)}</p>
           </div>
           <div class="estudio__video">
-            <div class="escena" id="inf-escena"><video id="inf-video" playsinline muted loop src="${url}"></video><canvas id="inf-lienzo"></canvas></div>
+            <div class="escena" id="inf-escena"><video id="inf-video" playsinline muted loop src="${url}"></video><canvas id="inf-lienzo"></canvas><p class="escena__cartel" id="inf-cartel" hidden></p></div>
+            ${an.vistaMal ? "" : LEYENDA}
             <div class="estudio__controles">
               <button type="button" class="boton boton--primario" id="inf-play">Pausar</button>
               <div class="pestanas" role="group" aria-label="Velocidad del video">
@@ -292,16 +370,12 @@
         <div class="informe__cuerpo">
           <div class="panel">
             <h2>Qué corregir</h2>
-            ${an.vistaMal ? '<p class="vacio-progreso">Repite el video con el ángulo indicado y aquí verás tus correcciones.</p>' : an.corregir.length ? `<ol class="correcciones">${an.corregir.map((q) => `
-              <li>
-                <p class="correcciones__nombre">${esc(q.voz)}</p>
-                <p class="bloque__meta">${q.fallan} de ${q.de} ${q.de === 1 ? "repetición" : "repeticiones"} · promedio ${medida(q.valor, q.unidad)}</p>
-                <p>${esc(q.consejo)}</p>
-              </li>`).join("")}</ol>` : '<p>Todas las medidas salieron en buen rango. Sigue así y sube la carga cuando te toque.</p>'}
+            ${an.vistaMal ? '<p class="vacio-progreso">Repite el video con el ángulo indicado y aquí verás tus correcciones.</p>' : an.puntos === null && !an.corregir.length ? '<p class="vacio-progreso">En este video se te pierde alguna parte del cuerpo. Repítelo con más luz, sin nada que te tape y con el celular un poco más lejos.</p>' : an.corregir.length ? `<ol class="correcciones">${an.corregir.map((q) => htmlCorreccion(an, q)).join("")}</ol>` : '<p>Todas las medidas salieron en buen rango. Sigue así y sube la carga cuando te toque.</p>'}
             ${!an.vistaMal && an.bien.length ? `<p class="logros"><strong>Lo que ya haces bien:</strong> ${esc(an.bien.map((q) => q.nombre.toLowerCase()).join(", "))}.</p>` : ""}
             ${ej.nota ? `<p class="bloque__meta">${esc(ej.nota)}</p>` : ""}
             ${recortado ? `<p class="bloque__meta">Se analizaron los primeros ${Pose.MAX_SEGUNDOS / 60} minutos.</p>` : ""}
           </div>
+          <div class="panel" id="inf-comparar" hidden></div>
           <div class="panel" id="inf-rep"></div>
           ${an.perdida !== null ? `<div class="panel"><h2>Esfuerzo de la serie</h2>
             <p class="esfuerzo"><b>${Math.max(0, an.perdida)} %</b><span>más lenta la última que la mejor de las primeras</span></p>
@@ -314,7 +388,7 @@
       </div>`;
     window.scrollTo(0, 0);
     const video = $("#inf-video");
-    informe = { an, url, video, rep: 1, ritmo: 0.5, vivo: true, i: 0 };
+    informe = { an, url, video, rep: 1, ritmo: 0.5, vivo: true, i: 0, cartel: 0, abiertas: new Set() };
     const esto = informe;
     $("#inf-escena").style.setProperty("--razon", 1);
     pintarGrafica();
@@ -404,18 +478,24 @@
     const eje = c.p(ej.vista === "frente" ? "nariz" : "cadera", i, lado);
     g.setLineDash([3 * d, 7 * d]); g.strokeStyle = "rgba(255,255,255,0.75)"; g.lineWidth = 1.5 * d;
     g.beginPath(); g.moveTo(eje.x * k, 0); g.lineTo(eje.x * k, h); g.stroke(); g.setLineDash([]);
-    dibujarEsqueleto(g, k, d, (n) => {
+    const marcas = L.enInforme(an, i);
+    L.dibujar(g, k, d, (n) => {
       const j = M.PUNTOS[n];
       return { x: c.X[j][i], y: c.Y[j][i], v: c.V[j][i] };
-    }, lado, ej.vista === "frente");
-    // Trazo del recorrido en la repetición actual.
+    }, { lado, deFrente: ej.vista === "frente", marcas });
+    // Trazo del recorrido; la bajada lleva el color de su ritmo.
     if (r) {
+      const ritmo = !an.vistaMal && r.pruebas.find((q) => q.id === "bajada");
       for (let q = r.ini; q <= i; q += 1) {
-        const p = ej.punto(c, q, lado);
-        g.beginPath(); g.arc(p.x * k, p.y * k, 2 * d, 0, Math.PI * 2);
-        g.fillStyle = q < r.p0 ? "#fff" : AMARILLO; g.fill();
+        const p = ej.punto(c, q, lado), baja = ej.primero === "sube" ? q > r.p1 : q < r.p0;
+        g.beginPath(); g.arc(p.x * k, p.y * k, 2.5 * d, 0, Math.PI * 2);
+        g.fillStyle = (baja && ritmo && L.COLOR[ritmo.estado]) || "#fff"; g.fill();
       }
     }
+    // Se sostiene un momento para que alcances a leerla.
+    const cartel = $("#inf-cartel"), ahora = performance.now();
+    if (marcas.voz) { cartel.textContent = marcas.voz; cartel.hidden = false; informe.cartel = ahora; }
+    else if (!cartel.hidden && (video.paused || ahora - informe.cartel > 700)) cartel.hidden = true;
     ej.ejes.forEach((e, n) => {
       const p = c.p(e.en, i, lado), x = p.x * k + 20 * d, y = p.y * k - 14 * d;
       g.beginPath(); g.arc(x, y, 10 * d, 0, Math.PI * 2); g.fillStyle = AMARILLO; g.fill();
@@ -447,6 +527,9 @@
     informe.rep = n;
     const { an } = informe, r = an.reps[n - 1];
     document.querySelectorAll(".senal__rep").forEach((x) => x.classList.toggle("activa", Number(x.dataset.n) === n));
+    const comparar = htmlComparar(an, r);
+    $("#inf-comparar").hidden = !comparar;
+    $("#inf-comparar").innerHTML = comparar;
     const dato = (nombre, valor) => `<div><dt>${nombre}</dt><dd>${valor}</dd></div>`;
     $("#inf-rep").innerHTML = `
       <h2>Repetición ${n}</h2>
@@ -457,12 +540,19 @@
         ${dato("Velocidad máx.", `${numero(r.maxima, 2)} m/s`)}
       </dl>
       <ul class="pruebas">
-        ${r.pruebas.map((q) => `<li class="prueba prueba--${an.vistaMal ? "sin-medir" : q.estado}">
-          <i aria-hidden="true">${an.vistaMal ? "–" : MARCAS[q.estado]}</i>
-          <span>${esc(q.nombre)}<small>${an.vistaMal ? "Referencia" : PALABRAS[q.estado]}</small></span>
-          <b>${q.valor === null ? "—" : medida(q.valor, q.unidad)}</b>
-        </li>`).join("")}
-      </ul>`;
+        ${r.pruebas.map((q, k) => {
+          const regla = an.ej.pruebas[k], base = T.baseDe(regla);
+          return `<li><details data-prueba="${q.id}" ${informe.abiertas.has(q.id) ? "open" : ""}>
+          <summary class="prueba prueba--${an.vistaMal ? "sin-medir" : q.estado}">
+            <i aria-hidden="true">${an.vistaMal ? "–" : MARCAS[q.estado]}</i>
+            <span>${esc(q.nombre)}<small>${an.vistaMal ? "Sin calificar" : PALABRAS[q.estado]}</small></span>
+            <b>${q.valor === null ? "—" : enPalabras(q.valor, regla)}</b>
+          </summary>
+          <div class="prueba__base">${!an.vistaMal && ["regular", "corregir"].includes(q.estado) ? `<p><strong>${esc(C.explicar(an, r, regla, q).que)}</strong></p>` : ""}<p>${esc(limites(regla))}</p><p><strong>${esc(base.respaldo)}.</strong> ${esc(base.texto)}</p></div>
+        </details></li>`;
+        }).join("")}
+      </ul>
+      <p class="bloque__meta">Toca una medida para ver su límite y de dónde sale.</p>`;
   }
 
   function irA(t) {
@@ -528,6 +618,7 @@
     const ej = ejercicio();
     const estado = vivo = { ej, cuadros: [], reps: 0, ultima: -1, lista: false, desde: null, foco: document.activeElement, partes: [], fallos: 0 };
     ev.raiz.hidden = false;
+    U.aislar(ev.raiz, true);
     document.documentElement.classList.add("sin-scroll");
     $("#ev-nombre").textContent = ej.nombre;
     ev.conteo.hidden = true;
@@ -578,7 +669,10 @@
       g.clearRect(0, 0, w, h);
       if (p) {
         estado.cuadros.push({ t, p });
-        dibujarEsqueleto(g, w / ev.video.videoWidth, d, (n) => { const q = p[M.PUNTOS[n]]; return { x: q[0], y: q[1], v: q[2] }; }, estado.lado || "D", estado.ej.vista === "frente" || !estado.lado);
+        const marcas = estado.lista ? estado.lineas.cuadro(t, p) : undefined;
+        L.dibujar(g, w / ev.video.videoWidth, d, leer(p), { lado: estado.lado || "D", deFrente: estado.ej.vista === "frente" || !estado.lado, marcas });
+        // El aviso escrito sale mientras pasa; la voz espera al final de la repetición.
+        if (marcas && marcas.voz) mensaje(marcas.voz, "corregir");
       }
       if (t - (estado.revisado || 0) > 0.35) { estado.revisado = t; revisarVivo(estado, t); }
     }
@@ -589,7 +683,10 @@
     const { ej } = estado;
     estado.cuadros = estado.cuadros.filter((c) => c.t > t - 22);
     if (!estado.lista) {
-      const ultimos = estado.cuadros.filter((c) => c.t > t - 1.2);
+      let ultimos = estado.cuadros.filter((c) => c.t > t - 1.2);
+      // Un equipo lento ve pocos cuadros por segundo: se le da más tiempo en vez de decir que no te ve.
+      if (ultimos.length < 10) ultimos = estado.cuadros.filter((c) => c.t > t - 5).slice(-10);
+      const lento = estado.cuadros.filter((c) => c.t > t - 3).length < 18; // menos de 6 por segundo
       const an = ultimos.length >= 10 ? M.analizar(ultimos, ej, { altura }) : { error: "sin-persona" };
       const ancho = ev.video.videoWidth, alto = ev.video.videoHeight;
       const dentro = !an.error && ej.usa.every((n) => {
@@ -597,13 +694,15 @@
         return q.x > ancho * 0.02 && q.x < ancho * 0.98 && q.y > alto * 0.02 && q.y < alto * 0.98;
       });
       let problema = "";
+      if (ultimos.length && ultimos.length < 10) { mensaje("Buscándote…"); return; } // te ve, pero aún con pocos cuadros
       if (an.error) problema = "No te veo. Ponte frente a la cámara, a unos 2–3 metros.";
       else if (an.visible < 0.55 || !dentro) problema = "No te veo completo. Aléjate un poco.";
       else if (an.vistaMal) problema = ej.vista === "lado" ? "Gírate: ponte de lado a la cámara." : "Gírate: ponte de frente a la cámara.";
-      // Si solo falla el ángulo y pasan 12 segundos, se empieza igual: contar sí se puede.
+      // Si solo falla el ángulo y suma 12 segundos en posición, se empieza igual: contar sí se puede.
       const soloAngulo = Boolean(problema) && !an.error && an.vistaMal && an.visible >= 0.55 && dentro;
-      if (soloAngulo && estado.girar === undefined) estado.girar = t;
-      const rendirse = soloAngulo && t - estado.girar > 12;
+      if (soloAngulo) estado.mal = (estado.mal || 0) + Math.min(1, t - (estado.previo ?? t));
+      estado.previo = t;
+      const rendirse = soloAngulo && estado.mal > 12;
       if (problema && !rendirse) {
         estado.desde = null;
         mensaje(problema);
@@ -614,11 +713,15 @@
       if (!rendirse && t - estado.desde < 0.8) { mensaje("Bien. Quédate ahí…"); return; }
       estado.lista = true;
       estado.lado = an.c.lado;
+      estado.lineas = L.seguidor(ej, altura);
+      estado.lineas.calibrar(an);
       estado.inicio = t;
       ev.conteo.hidden = false;
       ev.terminar.disabled = false;
-      mensaje(rendirse ? "Empieza. Cuento, pero sin nota por el ángulo." : "Listo. Empieza tu serie.", "bien");
-      decir(rendirse ? "Empieza. Cuento, pero sin nota por el ángulo." : "Listo. Empieza.");
+      const arranque = rendirse ? "Empieza. Cuento, pero sin nota por el ángulo."
+        : lento ? "Empieza. Este dispositivo va lento: si me salto repeticiones, mejor analiza un video." : "Listo. Empieza tu serie.";
+      mensaje(arranque, "bien");
+      decir(arranque);
       grabar(estado);
       return;
     }
@@ -627,6 +730,8 @@
     if (cuadros.length < 20) return;
     const an = M.analizar(cuadros, ej, { altura });
     if (an.error) return;
+    // La escala mejora con más movimiento a la vista.
+    if (an.reps.length) { estado.lineas.calibrar(an); estado.lado = an.c.lado; }
     const nuevas = an.reps.filter((r) => r.cerrada && r.t.p0 > estado.ultima + 0.2);
     if (!nuevas.length) return;
     const r = nuevas[nuevas.length - 1];
@@ -635,12 +740,13 @@
     ev.reps.textContent = estado.reps;
     if (navigator.vibrate) navigator.vibrate(30);
     // Una sola corrección a la vez, la peor, y no en cada repetición.
-    const peor = an.vistaMal ? null : r.pruebas.map((q, k) => ({ ...q, voz: ej.pruebas[k].voz, peso: ej.pruebas[k].peso || 1 }))
+    const peor = an.vistaMal ? null : r.pruebas.map((q, k) => ({ ...q, regla: ej.pruebas[k], peso: ej.pruebas[k].peso || 1 }))
       .filter((q) => q.puntos !== null && q.puntos < 45).sort((a, b) => (100 - b.puntos) * b.peso - (100 - a.puntos) * a.peso)[0];
     if (peor) {
-      mensaje(peor.voz, "corregir");
+      const { voz } = C.explicar(an, r, peor.regla, peor);
+      mensaje(voz, "corregir");
       const repetida = estado.consejo === peor.id && estado.reps - estado.consejoRep < 3;
-      decir(repetida ? String(estado.reps) : `${estado.reps}. ${peor.voz}`);
+      decir(repetida ? String(estado.reps) : `${estado.reps}. ${voz}`);
       if (!repetida) { estado.consejo = peor.id; estado.consejoRep = estado.reps; }
     } else {
       mensaje(an.vistaMal ? `Repetición ${estado.reps}` : "¡Bien!", an.vistaMal ? "" : "bien");
@@ -666,11 +772,12 @@
       if (estado.flujo) estado.flujo.getTracks().forEach((t) => t.stop());
       if (estado.detector) estado.detector.cerrar();
       if (estado.pantalla) estado.pantalla.release().catch(() => {});
-      if (estado.foco && estado.foco.isConnected) estado.foco.focus();
     }
     if ("speechSynthesis" in window) speechSynthesis.cancel();
     ev.video.srcObject = null;
     ev.raiz.hidden = true;
+    U.aislar(ev.raiz, false);
+    if (estado && estado.foco && estado.foco.isConnected) estado.foco.focus();
     document.documentElement.classList.remove("sin-scroll");
   }
 
@@ -697,6 +804,11 @@
   }
 
   // ---------- Eventos ----------
+  // La repetición se vuelve a pintar mientras corre el video: recuerda qué dejaste abierto.
+  vista.addEventListener("toggle", (e) => {
+    const id = e.target.dataset && e.target.dataset.prueba;
+    if (id && informe && e.target.isConnected) informe.abiertas[e.target.open ? "add" : "delete"](id);
+  }, true);
   vista.addEventListener("change", (e) => {
     if (e.target.id === "tec-ejercicio") {
       elegido = e.target.value;
@@ -725,6 +837,11 @@
       informe.ritmo = Number(b.dataset.ritmo);
       informe.video.playbackRate = informe.ritmo;
       vista.querySelectorAll("[data-ritmo]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    } else if (b.dataset.momento) {
+      // Lleva al instante exacto del fallo y se queda quieto para que lo veas.
+      informe.video.pause();
+      irA(informe.an.c.t0 + Number(b.dataset.momento) / M.FPS + 0.01);
+      $("#inf-escena").scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     } else if (b.dataset.rep) {
       const r = informe.an.reps[Number(b.dataset.rep) - 1];
       pintarRep(r.n);
