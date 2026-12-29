@@ -1,0 +1,275 @@
+{
+ "tipo": "nm-plan",
+ "version": 1,
+ "rutina": {
+  "subirEnTope": true,
+  "notas": "Semana: lunes Fuerza A · martes Movilidad · miércoles Fuerza B · jueves Movilidad · viernes Fuerza C · sábado y domingo descanso.\nCalentamiento: 5 min y 2 series progresivas del primer ejercicio.\nEsfuerzo: en los ejercicios principales termina cada serie pudiendo hacer 1–2 repeticiones más. En accesorios, la última serie puede quedar a 1 repetición del fallo técnico.\nDescanso: 2–3 min en básicos y 60–90 s en accesorios.\nProgresión: cuando completes el máximo de repeticiones en todas las series, aumenta el menor peso disponible y vuelve al inicio del rango.\nSi aparece dolor agudo, detén ese movimiento.",
+  "dias": [
+   {
+    "titulo": "Fuerza A · sentadilla, empuje, tracción y bisagra",
+    "notas": "Lunes",
+    "ejercicios": [
+     {
+      "id": "0289",
+      "nombre": "Press banca con mancuernas",
+      "series": 4,
+      "reps": "6–10",
+      "descanso": "2–3 min",
+      "notas": "Banco plano, muñecas firmes y recorrido amplio que puedas controlar."
+     },
+     {
+      "id": "1760",
+      "nombre": "Sentadilla goblet",
+      "series": 4,
+      "reps": "8–12",
+      "descanso": "2–3 min",
+      "notas": "Mancuerna firme al pecho; baja con control y conserva el talón apoyado."
+     },
+     {
+      "id": "0292",
+      "nombre": "Remo a una mano, apoyado en banco",
+      "series": 4,
+      "reps": "8–12 por lado",
+      "descanso": "2–3 min",
+      "notas": "Espalda quieta; lleva el codo hacia la cadera, sin girar el tronco."
+     },
+     {
+      "id": "1459",
+      "nombre": "Peso muerto rumano con mancuernas",
+      "series": 3,
+      "reps": "8–12",
+      "descanso": "2–3 min",
+      "notas": "Cadera atrás; baja hasta notar tensión en isquiotibiales sin redondear la espalda."
+     },
+     {
+      "id": "0372",
+      "nombre": "Curl predicador",
+      "series": 3,
+      "reps": "10–15",
+      "descanso": "60–90 s",
+      "notas": "Usa el banco; controla también la bajada."
+     },
+     {
+      "id": "0979",
+      "nombre": "Pallof press con banda",
+      "series": 3,
+      "reps": "10–12 por lado",
+      "descanso": "60–90 s",
+      "notas": "Banda anclada al costado; evita que el torso rote."
+     }
+    ]
+   },
+   {
+    "titulo": "Movilidad · columna y hombros",
+    "notas": "Martes · 20–25 min",
+    "ejercicios": [
+     {
+      "id": "c-gato-camello",
+      "nombre": "Gato–camello",
+      "series": 2,
+      "reps": "8",
+      "descanso": "",
+      "notas": "Mueve la columna vértebra a vértebra, sin prisa.",
+      "movilidad": true
+     },
+     {
+      "id": "c-rotacion-toracica-en-cuadrupedia",
+      "nombre": "Rotación torácica en cuadrupedia",
+      "series": 2,
+      "reps": "8 por lado",
+      "descanso": "",
+      "notas": "Gira desde la espalda alta y sigue la mano con la mirada.",
+      "movilidad": true
+     },
+     {
+      "id": "c-deslizamiento-de-brazos-en-pared",
+      "nombre": "Deslizamiento de brazos en pared",
+      "series": 3,
+      "reps": "10",
+      "descanso": "",
+      "notas": "Sube activo; mantén costillas quietas.",
+      "movilidad": true
+     },
+     {
+      "id": "3021",
+      "nombre": "Flexión escapular",
+      "series": 3,
+      "reps": "12",
+      "descanso": "",
+      "notas": "En posición de plancha alta, separa y junta escápulas sin doblar codos.",
+      "movilidad": true
+     },
+     {
+      "id": "c-pull-apart-con-banda",
+      "nombre": "Pull-apart con banda",
+      "series": 3,
+      "reps": "15–20",
+      "descanso": "",
+      "notas": "Recorrido firme y sin encoger hombros.",
+      "movilidad": true
+     }
+    ]
+   },
+   {
+    "titulo": "Fuerza B · unilateral, glúteos, hombros y espalda alta",
+    "notas": "Miércoles",
+    "ejercicios": [
+     {
+      "id": "0410",
+      "nombre": "Sentadilla búlgara con mancuernas",
+      "series": 3,
+      "reps": "8–10 por lado",
+      "descanso": "2–3 min",
+      "notas": "Pie trasero en el banco; baja con control y usa una carga que permita equilibrio."
+     },
+     {
+      "id": "c-hip-thrust-con-barra",
+      "nombre": "Hip thrust con barra",
+      "series": 4,
+      "reps": "8–12",
+      "descanso": "2–3 min",
+      "notas": "Banco firme y barra acolchada; termina extendiendo la cadera, no la espalda.",
+      "maximo": 40
+     },
+     {
+      "id": "0404",
+      "nombre": "Press sentado con mancuernas, agarre neutro",
+      "series": 3,
+      "reps": "8–12",
+      "descanso": "2–3 min",
+      "notas": "Presiona en el rango controlado y amplíalo gradualmente, sin arquear la espalda."
+     },
+     {
+      "id": "c-remo-con-banda",
+      "nombre": "Remo con banda",
+      "series": 4,
+      "reps": "10–15",
+      "descanso": "60–90 s",
+      "notas": "Ancla a un punto firme; pausa un segundo con los codos atrás."
+     },
+     {
+      "id": "0334",
+      "nombre": "Elevación lateral",
+      "series": 3,
+      "reps": "12–20",
+      "descanso": "60–90 s",
+      "notas": "Sube hasta la altura del hombro, sin impulso."
+     },
+     {
+      "id": "c-pull-apart-con-banda",
+      "nombre": "Pull-apart con banda",
+      "series": 3,
+      "reps": "15–20",
+      "descanso": "60–90 s",
+      "notas": "A la altura del pecho; separa las manos y mantén los hombros lejos de las orejas."
+     }
+    ]
+   },
+   {
+    "titulo": "Movilidad · cadera y tobillos",
+    "notas": "Jueves · 20–25 min",
+    "ejercicios": [
+     {
+      "id": "c-cambios-90-90-de-cadera",
+      "nombre": "Cambios 90/90 de cadera",
+      "series": 2,
+      "reps": "8 por lado",
+      "descanso": "",
+      "notas": "Rota las rodillas de un lado al otro; manos como apoyo si lo necesitas.",
+      "movilidad": true
+     },
+     {
+      "id": "c-sentadilla-lateral-tipo-cossack",
+      "nombre": "Sentadilla lateral tipo Cossack",
+      "series": 3,
+      "reps": "6 por lado",
+      "descanso": "",
+      "notas": "Baja hacia una pierna y extiende la otra; sujétate si hace falta, aumenta rango con control.",
+      "movilidad": true
+     },
+     {
+      "id": "c-rodilla-a-la-pared",
+      "nombre": "Rodilla a la pared",
+      "series": 3,
+      "reps": "10 por lado",
+      "descanso": "",
+      "notas": "Lleva la rodilla al frente sin despegar el talón.",
+      "movilidad": true
+     },
+     {
+      "id": "1368",
+      "nombre": "Círculos de tobillo sentado",
+      "series": 1,
+      "reps": "10 por sentido",
+      "descanso": "",
+      "notas": "Haz círculos amplios y continuos.",
+      "movilidad": true
+     },
+     {
+      "id": "1373",
+      "nombre": "Elevación de talones con pausa",
+      "series": 3,
+      "reps": "15–20",
+      "descanso": "",
+      "notas": "Pausa 2 segundos arriba; baja en 3 segundos.",
+      "movilidad": true
+     }
+    ]
+   },
+   {
+    "titulo": "Fuerza C · volumen, unilateral, tronco y tobillos",
+    "notas": "Viernes",
+    "ejercicios": [
+     {
+      "id": "0381",
+      "nombre": "Zancada atrás con mancuernas",
+      "series": 3,
+      "reps": "8–12 por lado",
+      "descanso": "2–3 min",
+      "notas": "Da un paso atrás, conserva el pie delantero firme y aumenta profundidad según control."
+     },
+     {
+      "id": "0314",
+      "nombre": "Press inclinado con mancuernas",
+      "series": 4,
+      "reps": "8–12",
+      "descanso": "2–3 min",
+      "notas": "Inclinación baja del banco; baja con control y sin forzar el hombro."
+     },
+     {
+      "id": "0292",
+      "nombre": "Remo a una mano, apoyado en banco",
+      "series": 4,
+      "reps": "10–12 por lado",
+      "descanso": "2–3 min",
+      "notas": "Mantén el tronco estable y busca recorrido completo."
+     },
+     {
+      "id": "c-sentadilla-goblet-con-bajada-lenta",
+      "nombre": "Sentadilla goblet con bajada lenta",
+      "series": 3,
+      "reps": "10–15",
+      "descanso": "2–3 min",
+      "notas": "Baja en 3 segundos; usa la profundidad que puedas sostener con control."
+     },
+     {
+      "id": "0417",
+      "nombre": "Elevación de talones de pie",
+      "series": 4,
+      "reps": "12–20",
+      "descanso": "60–90 s",
+      "notas": "Mancuernas en las manos; pausa arriba y baja lento. Apóyate si hace falta equilibrio."
+     },
+     {
+      "id": "0979",
+      "nombre": "Pallof press con banda",
+      "series": 3,
+      "reps": "12 por lado",
+      "descanso": "60–90 s",
+      "notas": "Mantén caderas y pecho mirando al frente."
+     }
+    ]
+   }
+  ]
+ }
+}

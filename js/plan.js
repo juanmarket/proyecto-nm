@@ -35,6 +35,8 @@
       reps: texto(e.reps, 20) || "8–12",
       descanso: texto(e.descanso, 20),
       notas: texto(e.notas, 300),
+      ...(e.movilidad ? { movilidad: true } : {}), // se marca hecho, sin kilos ni progresión
+      ...(num(e.maximo) ? { maximo: num(e.maximo) } : {}), // peso máximo propio (por ejemplo, con barra)
     };
   }
 
@@ -56,6 +58,7 @@
       actualizado: new Date().toISOString(),
       rutina: {
         notas: texto(r.notas, 2000),
+        ...(r.subirEnTope ? { subirEnTope: true } : {}), // subir peso en cuanto se completa el rango
         dias: (Array.isArray(r.dias) ? r.dias : []).slice(0, 14).map((dia, i) => ({
           titulo: texto(dia.titulo, 60) || `Día ${i + 1}`,
           notas: texto(dia.notas, 300),
@@ -81,7 +84,9 @@
   // Sobrecarga progresiva: salto mínimo de peso y peso máximo disponible (kg).
   const AJUSTES_INICIALES = { paso: 2.5, maximo: 20 };
   let ajustes = { ...AJUSTES_INICIALES, ...almacen.leer("nm.progresion", {}) };
-  const objetivo = (b) => S.sugerencia(b.id, b, ajustes);
+  const objetivo = (b) => (b.movilidad ? null : S.sugerencia(b.id, b, {
+    ...ajustes, maximo: b.maximo || ajustes.maximo, subirEnTope: Boolean(plan && plan.rutina.subirEnTope),
+  }));
   const etiquetaObjetivo = (s) => `<span class="objetivo objetivo--${s.tipo}">${esc(s.etiqueta)}</span>`;
 
   function guardarPlan(nuevo) {
@@ -143,7 +148,7 @@
 
   // ---------- Rutina: vista ----------
   function ultimaHTML(b) {
-    const u = S.ultima(b.id);
+    const u = b.movilidad ? null : S.ultima(b.id);
     if (!u) return "";
     const s = objetivo(b);
     return `<p class="bloque__ultima">Última (${esc(fechaCorta(u.fecha))}): ${esc(formatoSeries(u.series))}</p>` +
@@ -202,9 +207,7 @@
     return `
       <li class="bloque">
         <div class="bloque__info">
-          ${e.propio && !f
-            ? `<p class="bloque__nombre">${esc(b.nombre)}</p>`
-            : `<button type="button" class="bloque__nombre" ${datos}>${esc(b.nombre || e.nombre)}</button>`}
+          <button type="button" class="bloque__nombre" ${datos}>${esc(b.nombre || e.nombre)}</button>
           <p class="bloque__dosis"><strong>${b.series} × ${esc(b.reps)}</strong>${b.descanso ? ` · descanso ${esc(b.descanso)}` : ""}</p>
           ${b.notas ? `<p class="bloque__nota">${esc(b.notas)}</p>` : ""}
           ${ultimaHTML(b)}
@@ -223,6 +226,7 @@
     $("#rutina-acciones").hidden = editandoRutina;
     $("#rutina-opciones").hidden = editandoRutina;
     $("#progresion").hidden = editandoRutina;
+    $("#prog-salto-grande").hidden = Boolean(plan && plan.rutina.subirEnTope);
     if (editandoRutina) return;
     if (!dias.length) {
       cont.innerHTML = `
@@ -411,7 +415,8 @@
           return;
         case "cambiar-ej":
           elegirEjercicio((e) => {
-            Object.assign(dias[d].ejercicios[i], e);
+            const { series, reps, descanso, notas } = dias[d].ejercicios[i];
+            dias[d].ejercicios[i] = { ...e, series, reps, descanso, notas };
             pintarEditorRutina();
           });
           return;
@@ -448,7 +453,8 @@
 
   function htmlSeries(ej, e) {
     const b = plan.rutina.dias[sesion.dia].ejercicios[e];
-    const sinPeso = U.ejercicio(ej.id).equipoEn === "body weight";
+    const equipo = U.ejercicio(ej.id).equipoEn;
+    const pistaKg = equipo === "body weight" ? "lastre" : equipo.includes("band") || /banda/i.test(b.nombre) ? "sin kg" : "kg";
     const meta = objetivo(b);
     return ej.series.map((s, k) => {
       // Repeticiones objetivo de esta serie: se muestran como guía y la casilla
@@ -458,16 +464,23 @@
       <div class="serie-fila">
         <span class="serie-num">${k + 1}</span>
         <input type="number" inputmode="decimal" step="0.25" min="0" max="1000" aria-label="Serie ${k + 1}: kilos"
-          placeholder="${sinPeso ? "lastre" : "kg"}" value="${esc(s.kg)}" data-e="${e}" data-s="${k}" data-campo="kg">
+          placeholder="${pistaKg}" value="${esc(s.kg)}" data-e="${e}" data-s="${k}" data-campo="kg">
         <input type="number" inputmode="numeric" step="1" min="1" max="200" aria-label="Serie ${k + 1}: repeticiones"
-          placeholder="${esc(reps ?? b.reps)}" value="${esc(s.reps)}" data-e="${e}" data-s="${k}" data-campo="reps"
+          placeholder="${esc(reps ?? b.reps.replace(/ por .*/, ""))}" value="${esc(s.reps)}" data-e="${e}" data-s="${k}" data-campo="reps"
           ${reps ? `data-objetivo="${reps}"` : ""} class="${reps && Number(s.reps) >= reps ? "cumplida" : ""}">
       </div>`;
     }).join("");
   }
 
+  // Movilidad: un solo botón para marcar el ejercicio como hecho.
+  function htmlHecho(ej, e) {
+    const hecho = ej.series.every((s) => s.reps);
+    return `<button type="button" class="hecho" data-hecho="${e}" aria-pressed="${hecho}">${hecho ? "✓ Hecho" : "Marcar como hecho"}</button>`;
+  }
+
   function pintarSesion() {
     const dia = plan.rutina.dias[sesion.dia];
+    const soloMovilidad = dia.ejercicios.every((b) => b.movilidad);
     $("#sesion-contenido").innerHTML = `
       <form class="sesion__form" id="form-sesion" novalidate>
         <div class="detalle__cabecera">
@@ -481,28 +494,27 @@
             <span>Fecha</span>
             <input type="date" id="sesion-fecha" value="${esc(sesion.fecha)}" max="${hoyISO()}" required>
           </label>
-          <p class="sesion__ayuda">Anota el peso y las repeticiones de cada serie. Las series sin repeticiones no se guardan.</p>
+          <p class="sesion__ayuda">${soloMovilidad ? "Marca cada ejercicio cuando lo termines." : "Anota el peso y las repeticiones de cada serie. Las series sin repeticiones no se guardan."}</p>
         </div>
         ${sesion.ejercicios.map((ej, e) => {
           const b = dia.ejercicios[e];
-          const u = S.ultima(ej.id);
+          const u = b.movilidad ? null : S.ultima(ej.id);
           const s = objetivo(b);
           return `
           <section class="ej-sesion">
             <div class="ej-sesion__cabecera">
-              <h3>${!U.ejercicio(ej.id).propio || U.fotos(ej.id)
-                ? `<button type="button" class="ej-sesion__ver" data-id="${esc(ej.id)}" data-nombre="${esc(b.nombre)}" title="Ver ejemplo">${esc(b.nombre)}</button>`
-                : esc(b.nombre)}</h3>
+              <h3><button type="button" class="ej-sesion__ver" data-id="${esc(ej.id)}" data-nombre="${esc(b.nombre)}" title="Ver ejemplo">${esc(b.nombre)}</button></h3>
               <span class="etiqueta">${b.series} × ${esc(b.reps)}</span>
             </div>
             ${b.notas ? `<p class="bloque__nota">${esc(b.notas)}</p>` : ""}
             ${u ? `<p class="ej-sesion__ultima">Última vez (${esc(fechaCorta(u.fecha))}): ${esc(formatoSeries(u.series))}</p>` : ""}
             ${s ? `<p class="ej-sesion__objetivo">${etiquetaObjetivo(s)} ${esc(s.texto)}</p>` : ""}
+            ${b.movilidad ? htmlHecho(ej, e) : `
             <div class="series">
               <div class="serie-fila serie-fila--cabecera" aria-hidden="true"><span>Serie</span><span>kg</span><span>Reps</span></div>
               <div data-series="${e}">${htmlSeries(ej, e)}</div>
             </div>
-            <button type="button" class="boton boton--texto boton--icono" data-agregar-serie="${e}">+ Añadir serie</button>
+            <button type="button" class="boton boton--texto boton--icono" data-agregar-serie="${e}">+ Añadir serie</button>`}
           </section>`;
         }).join("")}
         <div class="sesion__pie">
@@ -539,23 +551,25 @@
     const ejercicios = sesion.ejercicios.map((ej, e) => ({
       id: ej.id,
       nombre: dia.ejercicios[e].nombre,
+      ...(dia.ejercicios[e].movilidad ? { movilidad: true } : {}),
       series: ej.series
         .map((s) => ({ kg: parseFloat(s.kg), reps: parseInt(s.reps, 10) }))
         .filter((s) => s.reps > 0 && s.reps <= 200)
         .map((s) => ({ kg: s.kg > 0 && s.kg <= 1000 ? s.kg : null, reps: s.reps })),
     })).filter((ej) => ej.series.length);
-    if (!ejercicios.length) { aviso("Anota las repeticiones de al menos una serie"); return; }
+    if (!ejercicios.length) { aviso(dia.ejercicios.every((b) => b.movilidad) ? "Marca al menos un ejercicio" : "Anota las repeticiones de al menos una serie"); return; }
     const nueva = {
       id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
       fecha, dia: dia.titulo, creada: new Date().toISOString(), ejercicios,
     };
-    const conPrevio = ejercicios.map((ej) => [S.ultima(ej.id), ej]).filter(([previo]) => previo);
+    const soloMovilidad = ejercicios.every((ej) => ej.movilidad);
+    const conPrevio = ejercicios.filter((ej) => !ej.movilidad).map((ej) => [S.ultima(ej.id), ej]).filter(([previo]) => previo);
     const mejoras = conPrevio.filter(([previo, ej]) => S.supera(previo, ej)).length;
     if (!S.agregar(nueva)) { aviso("No se pudo guardar en este navegador"); return; }
     terminarSesion();
     pintarRutina();
     window.NM.app.dibujarCargas();
-    aviso(conPrevio.length
+    aviso(soloMovilidad ? "Movilidad completada" : conPrevio.length
       ? `Sesión guardada · progresaste en ${mejoras} de ${conPrevio.length} ejercicios`
       : "Sesión guardada: ya tienes tu punto de partida");
   }
@@ -575,6 +589,18 @@
       if (ev.target === dialogoSesion || ev.target.closest("[data-cerrar-sesion]")) { dialogoSesion.close(); return; }
       const ver = ev.target.closest(".ej-sesion__ver");
       if (ver) { window.NM.app.abrirDetalle(ver.dataset.id, ver.dataset.nombre); return; }
+      const hecho = ev.target.closest("[data-hecho]");
+      if (hecho) {
+        const e = Number(hecho.dataset.hecho);
+        const ej = sesion.ejercicios[e];
+        const reps = (plan.rutina.dias[sesion.dia].ejercicios[e].reps.match(/\d+/g) || ["1"]).pop();
+        const marcar = !ej.series.every((s) => s.reps);
+        ej.series.forEach((s) => { s.reps = marcar ? reps : ""; });
+        guardarBorrador();
+        hecho.setAttribute("aria-pressed", String(marcar));
+        hecho.textContent = marcar ? "✓ Hecho" : "Marcar como hecho";
+        return;
+      }
       const agregar = ev.target.closest("[data-agregar-serie]");
       if (agregar) {
         const e = Number(agregar.dataset.agregarSerie);

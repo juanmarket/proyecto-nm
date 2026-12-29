@@ -18,6 +18,11 @@ Todo se guarda solo en el navegador donde la uses. Cada dispositivo tiene sus pr
 
 - **Rutina:** el plan de entrenamiento. Se edita con «Editar rutina» y se carga con «Importar plan». Cada día tiene «Registrar sesión» para anotar kg y repeticiones, con borrador automático.
 - **Sobrecarga progresiva:** a partir de la última sesión, cada ejercicio muestra el objetivo de hoy (mismo peso con una repetición más, subir peso al completar el rango, bajar si no se llega al mínimo, aviso de estancamiento). El salto de peso y el peso máximo se ajustan en la sección Rutina. La lógica está en `sugerencia()` de `js/sesiones.js`.
+- **Técnica (entrenador con cámara):** se graba o se sube una serie y la app dibuja el esqueleto, cuenta repeticiones, mide ángulos, tiempos y velocidad, pone nota y dice qué corregir. También funciona en vivo, con conteo y correcciones por voz.
+  - 16 ejercicios. Cada uno define desde dónde grabar y qué se revisa, en `js/tecnica-ejercicios.js`.
+  - Todo se procesa en el dispositivo. La página tiene bloqueado el envío de datos a otros servidores (`connect-src` en `index.html`).
+  - La primera vez descarga unos 21 MB; después queda guardado.
+  - Límites: los centímetros se estiman con la estatura; no ve la curva de la espalda; si el video está en diagonal no pone nota. Los umbrales son de criterio general, no una medición clínica.
 - **Dieta:**
   - Contador diario: se anota lo que se come (desde «Mis alimentos», una comida del plan o una entrada rápida) y muestra cuánto falta para los objetivos de calorías y proteína. Incluye repetir entradas recientes y el promedio de los últimos 7 días.
   - «Mis alimentos»: tabla propia con valores por 100 g o mL y una porción práctica. Empieza con los 13 alimentos de la tabla nutricional del usuario y 6 genéricos estimados.
@@ -46,6 +51,11 @@ El plan se arma en el chat con Claude y se entrega como un archivo `.json` que s
 | `js/diario.js` | Contador diario de calorías y macros, y tabla de alimentos |
 | `js/fotos.js` | Cámara con foto anterior, galería y comparador |
 | `js/sesiones.js` | Historial de cargas y aviso de subir peso |
+| `js/tecnica.js` | Pantalla del entrenador: análisis, informe, modo en vivo e historial |
+| `js/tecnica-motor.js` | Cálculos: ángulos, repeticiones, velocidad y notas (sin pantalla) |
+| `js/tecnica-ejercicios.js` | Qué se mide en cada ejercicio, umbrales y consejos (editable) |
+| `js/tecnica-pose.js` | Carga MediaPipe y recorre el video |
+| `vendor/mediapipe/` | MediaPipe Tasks Vision 0.10.35 y modelo Pose Landmarker Full. No actualizar a 1.x sin revisar: esas versiones envían estadísticas de uso a Google |
 | `js/mapa.js` | Mapa muscular en SVG |
 | `data/ejercicios.js` | Datos generados; no editar a mano |
 | `scripts/construir_datos.py` | Regenera `data/ejercicios.js` |
@@ -70,4 +80,5 @@ python scripts/construir_datos.py
 
 - Datos e instrucciones: [exercises-dataset](https://github.com/hasaneyldrm/exercises-dataset), MIT, © 2026 Hasan Emir Yıldırım.
 - **No** se incluyen las imágenes ni los GIFs de ese dataset: son © Gym visual y requieren licencia propia.
+- Detección del cuerpo: [MediaPipe](https://github.com/google-ai-edge/mediapipe), Apache 2.0, © Google. Ver `vendor/mediapipe/LICENSE`.
 - Fotos de ejemplo: [free-exercise-db](https://github.com/yuhonas/free-exercise-db), publicado bajo Unlicense (dominio público). Ver `fuentes/LICENSE-free-exercise-db.txt`.

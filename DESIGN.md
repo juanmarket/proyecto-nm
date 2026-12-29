@@ -64,6 +64,10 @@ La foto del primer ejercicio de la sesión va de borde a borde, por debajo de la
 
 Trazado en `scripts/construir_iconos.py`, que genera el SVG y los PNG. El monograma solo (`logo.svg`) para tamaños pequeños; con el nombre para el icono del celular.
 
+## Entrenador
+
+El informe de técnica es un panel negro único: video con el esqueleto, fases, repeticiones y curva. Amarillo para lo que se mide (huesos del lado cercano, curva, números); blanco translúcido para lo secundario. Los números del video (1, 2, 3) coinciden con los de la lista. Cada estado lleva signo, palabra y color. Sin nota cuando la cámara está mal puesta.
+
 ## Movimiento y accesibilidad
 
 Respuesta al presionar en 100 ms; estados en 160 ms; entradas en 240 a 260 ms, sin rebote. Se respetan `prefers-reduced-motion`, `prefers-reduced-transparency` y `prefers-contrast`. Texto con contraste mínimo de 4,5:1.

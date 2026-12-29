@@ -9,7 +9,7 @@
   const EJERCICIOS = window.EJERCICIOS || [];
 
   // ---------- Navegación ----------
-  const SECCIONES = ["rutina", "dieta", "fotos", "progreso", "ejercicios"];
+  const SECCIONES = ["rutina", "tecnica", "dieta", "fotos", "progreso", "ejercicios"];
   function mostrarSeccion() {
     const actual = SECCIONES.includes(location.hash.slice(1)) ? location.hash.slice(1) : "rutina";
     document.querySelectorAll(".seccion").forEach((s) => { s.hidden = s.dataset.seccion !== actual; });
@@ -20,6 +20,7 @@
     });
     if (actual === "progreso") dibujarProgreso();
     if (actual === "fotos" && window.NM.fotos) window.NM.fotos.mostrar();
+    if (window.NM.tecnica) window.NM.tecnica.mostrar(actual === "tecnica");
     if (actual === "dieta" && window.NM.diario) window.NM.diario.pintar();
   }
   window.addEventListener("hashchange", () => { mostrarSeccion(); window.scrollTo(0, 0); });
@@ -29,15 +30,22 @@
   function abrirDetalle(id, nombre) {
     const e = U.ejercicio(id, nombre);
     const demo = U.htmlFotos(id, e.nombre);
+    const tecnica = window.NM.tecnicas && window.NM.tecnicas.deEjercicio(id)
+      ? `<button type="button" class="boton boton--primario" data-tecnica="${esc(id)}">Revisar mi técnica</button>` : "";
     if (e.propio) {
-      // Ejercicio propio: solo hay ficha si tiene fotos de ejemplo.
-      if (!demo) return;
+      // Ejercicio propio: sin pasos de la biblioteca, pero con foto (si hay) y búsqueda de video.
+      const video = "https://www.youtube.com/results?search_query=" + encodeURIComponent(`${e.nombre} técnica`);
       $("#detalle-contenido").innerHTML = `
         <div class="detalle__cabecera">
           <h2 id="detalle-titulo">${esc(e.nombre)}</h2>
           <button type="button" class="cerrar" data-cerrar aria-label="Cerrar">${ICONOS.cerrar}</button>
         </div>
-        ${demo}`;
+        ${demo}
+        <div class="detalle__pie">
+          ${tecnica}
+          <a class="boton" href="${video}" target="_blank" rel="noopener">Ver técnica en YouTube</a>
+          <button type="button" class="boton boton--texto" data-cerrar>Cerrar</button>
+        </div>`;
       if (!dialogo.open) dialogo.showModal();
       $(".cerrar", dialogo).focus();
       return;
@@ -66,6 +74,7 @@
       <h3 class="sr">Cómo hacerlo</h3>
       <ol class="pasos">${e.pasos.map((p) => `<li><span>${esc(p)}</span></li>`).join("")}</ol>
       <div class="detalle__pie">
+        ${tecnica}
         <a class="boton" href="${youtube}" target="_blank" rel="noopener">Ver técnica en YouTube</a>
         <button type="button" class="boton boton--texto" data-cerrar>Cerrar</button>
       </div>`;
@@ -73,6 +82,12 @@
     $(".cerrar", dialogo).focus();
   }
   dialogo.addEventListener("click", (ev) => {
+    const t = ev.target.closest("[data-tecnica]");
+    if (t) {
+      document.querySelectorAll("dialog[open]").forEach((d) => d.close());
+      window.NM.tecnica.elegir(t.dataset.tecnica);
+      return;
+    }
     if (ev.target === dialogo || ev.target.closest("[data-cerrar]")) dialogo.close();
   });
 
@@ -243,7 +258,7 @@
     S.todas().forEach((s) => {
       const w = de(U.lunesDe(s.fecha));
       w.sesiones += 1;
-      w.series += s.ejercicios.reduce((n, e) => n + e.series.length, 0);
+      w.series += s.ejercicios.reduce((n, e) => n + (e.movilidad ? 0 : e.series.length), 0);
     });
     if (!mapa.size) return [];
     const actual = U.lunesDe(hoyISO());
@@ -492,10 +507,10 @@
           <details>
             <summary>
               <span><strong>${esc(s.dia)}</strong> · ${esc(fechaCorta(s.fecha))}</span>
-              <span class="bloque__meta">${s.ejercicios.length} ejercicios · ${s.ejercicios.reduce((n, e) => n + e.series.length, 0)} series</span>
+              <span class="bloque__meta">${s.ejercicios.length} ejercicios · ${s.ejercicios.reduce((n, e) => n + (e.movilidad ? 0 : e.series.length), 0)} series</span>
             </summary>
             <ul class="sesion__detalle">${s.ejercicios.map((e) => `
-              <li><span>${esc(nombreEj(e.id, e.nombre))}</span><span>${esc(formatoSeries(e.series))}</span></li>`).join("")}
+              <li><span>${esc(e.nombre || nombreEj(e.id))}</span><span>${e.movilidad ? "Hecho" : esc(formatoSeries(e.series))}</span></li>`).join("")}
             </ul>
             <button type="button" class="borrar" data-borrar-sesion="${esc(s.id)}">Borrar sesión</button>
           </details>
@@ -526,6 +541,7 @@
       tipo: "nm-copia", version: 3, exportado: new Date().toISOString(),
       progreso: registros, plan: window.NM.plan.obtener(), progresion: window.NM.plan.ajustes(), sesiones: S.todas(), fotos,
       ...(window.NM.diario ? window.NM.diario.exportar() : {}),
+      tecnica: window.NM.tecnica.exportar(),
     }, `proyecto-nm-copia-${hoyISO()}.json`);
   }
 
@@ -545,6 +561,7 @@
     if (datos.progresion && typeof datos.progresion === "object") window.NM.plan.fijarAjustes(datos.progresion);
     if (window.NM.fotos) await window.NM.fotos.importar(fotos);
     if (window.NM.diario && (datos.diario || datos.alimentos)) window.NM.diario.importar({ diario: datos.diario || {}, alimentos: datos.alimentos });
+    if (Array.isArray(datos.tecnica)) window.NM.tecnica.importar(datos.tecnica);
     guardarProgreso();
     window.NM.plan.repintar();
     aviso("Copia restaurada");

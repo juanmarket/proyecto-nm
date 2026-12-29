@@ -57,7 +57,7 @@
   // Registros de un ejercicio, del más antiguo al más reciente.
   function historial(ejId) {
     return sesiones.slice().sort(porFecha).flatMap((s) =>
-      s.ejercicios.filter((e) => e.id === ejId).map((e) => ({ fecha: s.fecha, series: e.series, sesionId: s.id })));
+      s.ejercicios.filter((e) => e.id === ejId && !e.movilidad).map((e) => ({ fecha: s.fecha, series: e.series, sesionId: s.id })));
   }
 
   function ultima(ejId) {
@@ -88,7 +88,8 @@
   //     Con saltos grandes (mancuernas de discos) eso supera el tope del rango.
   //   - Todas las series muy por debajo del mínimo: el peso es demasiado, baja.
   //   - Ya en el peso máximo disponible, o sin peso: más repeticiones.
-  // ajustes: { paso: salto mínimo de peso en kg, maximo: peso máximo disponible }
+  // ajustes: { paso: salto mínimo de peso en kg, maximo: peso máximo disponible,
+  //            subirEnTope: sube al completar el rango aunque el salto sea grande }
 
   // Repeticiones que hay que dominar con `peso` para poder hacer `min` con
   // `peso + paso`, según la relación de Epley entre carga y repeticiones
@@ -104,7 +105,7 @@
     const h = historial(ejId);
     if (!h.length) {
       return { tipo: "inicio", etiqueta: "Primera vez", series: [],
-        texto: `Elige un peso con el que hagas ${r.min} repeticiones sintiendo que te quedaban 2 más. Lo que anotes hoy será tu punto de partida.` };
+        texto: `Elige una carga con la que hagas ${r.min} repeticiones sintiendo que te quedaban 2 más. Lo que anotes hoy será tu punto de partida.` };
     }
     const kg = (n) => n.toLocaleString("es", { maximumFractionDigits: 2 });
     const u = h[h.length - 1];
@@ -131,7 +132,7 @@
     if (!peso) {
       return todasCon(r.tope)
         ? { tipo: "tope", etiqueta: "Rango dominado", series: unaMas(),
-          texto: "Ya dominas el rango sin peso: sigue sumando repeticiones, baja en 3 segundos o añade lastre." }
+          texto: "Ya dominas el rango sin peso: sigue sumando repeticiones, baja en 3 segundos, o añade lastre o una banda más fuerte." }
         : { tipo: "reps", etiqueta: "+1 repetición", series: unaMas(),
           texto: `Suma al menos 1 repetición en total (la vez pasada: ${total}).` };
     }
@@ -147,7 +148,7 @@
           texto: `Mismo peso. Suma al menos 1 repetición en total (la vez pasada: ${total}).` };
     }
     const nuevo = Math.min(peso + paso, maximo);
-    const necesarias = repsParaSubir(peso, nuevo - peso, r);
+    const necesarias = ajustes.subirEnTope ? r.tope : repsParaSubir(peso, nuevo - peso, r);
     if (todasCon(necesarias)) {
       return { tipo: "subir", etiqueta: "Sube peso", series: todas(nuevo, r.min),
         texto: `Dominaste ${kg(peso)} kg: sube a ${kg(nuevo)} kg. Es normal que bajes a unas ${r.min} repeticiones.` };
@@ -181,7 +182,7 @@
   // Ids de ejercicios con al menos un registro, el más reciente primero.
   function ejerciciosRegistrados() {
     const vistos = [];
-    for (const s of todas()) for (const e of s.ejercicios) if (!vistos.includes(e.id)) vistos.push(e.id);
+    for (const s of todas()) for (const e of s.ejercicios) if (!e.movilidad && !vistos.includes(e.id)) vistos.push(e.id);
     return vistos;
   }
 
