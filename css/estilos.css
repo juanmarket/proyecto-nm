@@ -171,6 +171,7 @@ a { color: inherit; }
 .nav__link[aria-current="page"] { color: var(--negro); background: var(--amarillo); font-weight: 750; }
 @media (hover: hover) { .nav__link:not([aria-current]):hover { color: var(--tinta); background: rgba(29, 28, 27, 0.06); } }
 @media (min-width: 641px) and (max-width: 960px) { .nav__link svg, .marca__sub { display: none; } }
+@media (min-width: 641px) and (max-width: 800px) { .nav__link { padding-inline: 0.625rem; } }
 
 @media (max-width: 640px) {
   .marca__sub { display: none; }
