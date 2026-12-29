@@ -57,6 +57,7 @@ El plan se arma en el chat con Claude y se entrega como un archivo `.json` que s
 | `planes/` | Archivos de rutina y dieta. `actual.json` dice cuáles son los vigentes |
 | `PRODUCT.md`, `DESIGN.md` | Para quién es la app y su sistema visual (colores, vidrio, componentes) |
 | `manifest.webmanifest`, `img/iconos/` | Datos e iconos para instalarla en el celular |
+| `scripts/construir_iconos.py` | Dibuja el logo y genera todos los iconos (requiere Pillow) |
 | `fuentes/` | Dataset original y su licencia |
 
 Para regenerar los datos tras corregir una traducción:

@@ -169,76 +169,100 @@
     return null;
   }
 
+  // "Día A · pecho y espalda" -> título grande y subtítulo.
+  function partirTitulo(titulo) {
+    const i = titulo.indexOf(" · ");
+    if (i < 0) return { titulo, sub: "" };
+    const sub = titulo.slice(i + 3);
+    return { titulo: titulo.slice(0, i), sub: sub.charAt(0).toUpperCase() + sub.slice(1) };
+  }
+
+  // Sesión que toca, con la foto de su primer ejercicio a pantalla completa.
+  function htmlHero(sig, dia) {
+    const { titulo, sub } = partirTitulo(dia.titulo);
+    const conFoto = dia.ejercicios.find((b) => U.fotos(b.id));
+    const quitar = "this.closest('.hero').classList.add('hero--sin-foto')";
+    return `
+      <section class="hero${conFoto ? "" : " hero--sin-foto"}" aria-label="Sesión que toca">
+        <div class="hero__foto">${conFoto ? `<img src="${esc(U.fotos(conFoto.id).inicio)}" alt="" onerror="${quitar}">` : ""}</div>
+        <div class="hero__capa">
+          <p class="hero__etiqueta">${esc(sig.etiqueta)}</p>
+          <h2 class="hero__titulo${titulo.length > 10 ? " hero__titulo--largo" : ""}">${esc(titulo)}</h2>
+          ${sub ? `<p class="hero__sub">${esc(sub)}</p>` : ""}
+          <p class="hero__meta">${dia.ejercicios.length} ejercicios${dia.notas ? ` · ${esc(dia.notas)}` : ""}</p>
+          <button type="button" class="boton boton--primario" data-registrar="${sig.dia}">${sig.boton}</button>
+        </div>
+      </section>`;
+  }
+
+  function htmlEjercicio(b) {
+    const e = U.ejercicio(b.id, b.nombre);
+    const f = U.fotos(b.id);
+    const datos = `data-id="${esc(b.id)}" data-nombre="${esc(b.nombre)}"`;
+    return `
+      <li class="bloque">
+        <div class="bloque__info">
+          ${e.propio && !f
+            ? `<p class="bloque__nombre">${esc(b.nombre)}</p>`
+            : `<button type="button" class="bloque__nombre" ${datos}>${esc(b.nombre || e.nombre)}</button>`}
+          <p class="bloque__dosis"><strong>${b.series} × ${esc(b.reps)}</strong>${b.descanso ? ` · descanso ${esc(b.descanso)}` : ""}</p>
+          ${b.notas ? `<p class="bloque__nota">${esc(b.notas)}</p>` : ""}
+          ${ultimaHTML(b)}
+        </div>
+        ${f ? `<button type="button" class="bloque__foto" ${datos} aria-label="Ver ejemplo de ${esc(b.nombre)}">
+          <img src="${esc(f.inicio)}" alt="" loading="lazy" onerror="this.parentElement.remove()"></button>` : ""}
+      </li>`;
+  }
+
   function pintarRutina() {
     const cont = $("#rutina-vista");
     if (!cont) return;
+    const dias = plan ? plan.rutina.dias : [];
+    const sig = dias.length && !editandoRutina ? sesionSiguiente() : null;
+    $("#rutina-hero").innerHTML = sig ? htmlHero(sig, dias[sig.dia]) : "";
     $("#rutina-acciones").hidden = editandoRutina;
     $("#rutina-opciones").hidden = editandoRutina;
     $("#progresion").hidden = editandoRutina;
     if (editandoRutina) return;
-    const dias = plan ? plan.rutina.dias : [];
     if (!dias.length) {
       cont.innerHTML = `
         <div class="panel vacio-plan">
           <h2>Aún no tienes rutina</h2>
-          <p>La armamos juntos en el chat y la cargas con <strong>Importar plan</strong>. También puedes crearla tú con <strong>Editar rutina</strong>.</p>
+          <p>La armamos juntos en el chat y la cargas con <strong>Importar plan</strong>. También puedes crearla tú con <strong>Editar</strong>.</p>
         </div>`;
       return;
     }
-    const sig = sesionSiguiente();
+    // Los días que la persona abrió siguen abiertos al volver a pintar.
+    const abiertos = new Set([...cont.querySelectorAll(".dia[open]")].map((d) => d.dataset.titulo));
     cont.innerHTML = `
-      ${sig ? `
-        <section class="panel siguiente" aria-label="Sesión que toca">
-          <div class="siguiente__texto">
-            <p class="siguiente__etiqueta">${esc(sig.etiqueta)}</p>
-            <h2>${esc(dias[sig.dia].titulo)}</h2>
-            <p class="bloque__meta">${dias[sig.dia].ejercicios.length} ejercicios${dias[sig.dia].notas ? ` · ${esc(dias[sig.dia].notas)}` : ""}</p>
-          </div>
-          <button type="button" class="boton boton--primario" data-registrar="${sig.dia}">${sig.boton}</button>
-        </section>` : ""}
+      <div class="dias">
+        ${dias.map((dia, d) => {
+          const ultimaSesion = S.todas().find((s) => s.dia === dia.titulo);
+          const { titulo, sub } = partirTitulo(dia.titulo);
+          const toca = sig && sig.dia === d;
+          return `
+          <details class="panel dia" data-titulo="${esc(dia.titulo)}" ${abiertos.has(dia.titulo) ? "open" : ""}>
+            <summary>
+              <div class="dia__textos">
+                <h3>${esc(titulo)}${toca ? ' <span class="dia__marca">Te toca</span>' : ""}</h3>
+                ${sub ? `<p>${esc(sub)}</p>` : ""}
+                <p class="dia__num">${dia.ejercicios.length} ejercicios${ultimaSesion ? ` · último registro ${esc(fechaCorta(ultimaSesion.fecha))}` : ""}</p>
+              </div>
+            </summary>
+            ${dia.notas ? `<p class="dia__notas">${esc(dia.notas)}</p>` : ""}
+            <ol>${dia.ejercicios.map(htmlEjercicio).join("")}</ol>
+            ${dia.ejercicios.length ? `
+              <div class="dia__pie">
+                <button type="button" class="boton" data-registrar="${d}" aria-label="Registrar sesión de ${esc(dia.titulo)}">Registrar esta sesión</button>
+              </div>` : ""}
+          </details>`;
+        }).join("")}
+      </div>
       ${plan.rutina.notas ? `
         <details class="panel consejos notas-rutina">
           <summary><h2>Notas de la rutina</h2></summary>
           <p class="notas-plan">${esc(plan.rutina.notas)}</p>
-        </details>` : ""}
-      <div class="dias">
-        ${dias.map((dia, d) => {
-          const ultimaSesion = S.todas().find((s) => s.dia === dia.titulo);
-          return `
-          <article class="panel dia${sig && sig.dia === d ? " dia--siguiente" : ""}">
-            <header class="dia__cabecera">
-              <div>
-                <p class="dia__num">Día ${d + 1}</p>
-                <h3>${esc(dia.titulo)}</h3>
-                <p class="bloque__meta">${dia.ejercicios.length} ejercicios${ultimaSesion ? ` · último registro ${esc(fechaCorta(ultimaSesion.fecha))}` : ""}</p>
-              </div>
-              ${dia.ejercicios.length ? `<button type="button" class="boton boton--icono boton--registrar" data-registrar="${d}" aria-label="Registrar sesión de ${esc(dia.titulo)}">Registrar</button>` : ""}
-            </header>
-            ${dia.notas ? `<p class="dia__notas">${esc(dia.notas)}</p>` : ""}
-            <ol>
-              ${dia.ejercicios.map((b) => {
-                const e = U.ejercicio(b.id, b.nombre);
-                const f = U.fotos(b.id);
-                const datos = `data-id="${esc(b.id)}" data-nombre="${esc(b.nombre)}"`;
-                return `
-                <li class="bloque">
-                  <div class="bloque__info">
-                    ${e.propio && !f
-                      ? `<p class="bloque__nombre">${esc(b.nombre)}</p>`
-                      : `<button type="button" class="bloque__nombre" ${datos}>${esc(b.nombre || e.nombre)}</button>`}
-                    ${e.equipo ? `<p class="bloque__meta">${esc(e.musculo)} · ${esc(e.equipo)}</p>` : ""}
-                    <p class="bloque__dosis"><strong>${b.series} × ${esc(b.reps)}</strong>${b.descanso ? ` · descanso ${esc(b.descanso)}` : ""}</p>
-                    ${b.notas ? `<p class="bloque__nota">${esc(b.notas)}</p>` : ""}
-                    ${ultimaHTML(b)}
-                  </div>
-                  ${f ? `<button type="button" class="bloque__foto" ${datos} aria-label="Ver ejemplo de ${esc(b.nombre)}">
-                    <img src="${esc(f.inicio)}" alt="" loading="lazy" onerror="this.parentElement.remove()"></button>` : ""}
-                </li>`;
-              }).join("")}
-            </ol>
-          </article>`;
-        }).join("")}
-      </div>`;
+        </details>` : ""}`;
   }
 
   // ---------- Rutina: editor ----------
@@ -317,6 +341,17 @@
   function iniciarRutina() {
     $("#editar-rutina").addEventListener("click", editarRutina);
     $("#imprimir-rutina").addEventListener("click", () => window.print());
+    $("#rutina-hero").addEventListener("click", (ev) => {
+      const b = ev.target.closest("[data-registrar]");
+      if (b) abrirSesion(Number(b.dataset.registrar));
+    });
+    // Al imprimir se despliega todo y después vuelve a como estaba.
+    let cerrados = [];
+    window.addEventListener("beforeprint", () => {
+      cerrados = [...document.querySelectorAll("#rutina-vista details:not([open])")];
+      cerrados.forEach((d) => { d.open = true; });
+    });
+    window.addEventListener("afterprint", () => cerrados.forEach((d) => { d.open = false; }));
 
     const cont = $("#rutina-vista");
     cont.addEventListener("input", (ev) => {
@@ -437,7 +472,6 @@
       <form class="sesion__form" id="form-sesion" novalidate>
         <div class="detalle__cabecera">
           <div>
-            <p class="dia__num">Día ${sesion.dia + 1}</p>
             <h2 id="sesion-titulo">${esc(dia.titulo)}</h2>
           </div>
           <button type="button" class="cerrar" data-cerrar-sesion aria-label="Cerrar">${ICONOS.cerrar}</button>
@@ -586,7 +620,7 @@
       cont.innerHTML = `
         <div class="panel vacio-plan">
           <h2>Aún no tienes dieta</h2>
-          <p>La armamos juntos en el chat según tus datos, gustos y horarios, y la cargas con <strong>Importar plan</strong> en la sección Rutina. También puedes crearla tú con <strong>Editar dieta</strong>.</p>
+          <p>La armamos juntos en el chat según tus datos, gustos y horarios, y la cargas con <strong>Importar plan</strong> en la sección Rutina. También puedes crearla tú con <strong>Editar plan</strong>.</p>
         </div>`;
       return;
     }

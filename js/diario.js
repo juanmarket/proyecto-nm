@@ -336,7 +336,7 @@
     const rec = recientes();
     raiz.innerHTML = `
       <div class="diario__cuerpo">
-        <div class="panel diario__hoy">
+        <div class="panel panel--foco diario__hoy">
           <div class="grafica__cabecera">
             <h2>${fecha === hoy ? "Hoy" : esc(fechaCorta(fecha))}</h2>
             <div class="diario__fecha">

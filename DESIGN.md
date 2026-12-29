@@ -1,58 +1,69 @@
 # Design
 
-Sistema visual de Proyecto NM. La estrategia y el público están en `PRODUCT.md`; los valores viven en `css/estilos.css` (`:root`).
-
-## Tema
-
-Oscuro, en la línea de Apple Fitness: fondo casi negro, colores intensos reservados para datos y acciones, y vidrio translúcido en lo que flota. Escena de uso: se entrena de noche en casa con el teléfono apoyado en el banco, y anota comidas y peso a una mano durante el día.
-
-Estrategia de color: contenida. Neutros oscuros y un acento; los colores de dato aparecen solo donde hay un dato.
+Sistema visual de Proyecto NM. El público y los principios están en `PRODUCT.md`; los valores viven en `css/estilos.css` (`:root`).
 
 ## Color
 
+Fondo blanco, tinta negra y un solo color de marca: amarillo `#fdda24`.
+
 | Token | Valor | Uso |
 |---|---|---|
-| `--fondo` | `#0a0b0f` | Fondo de la app |
-| `--fondo-solido` | `#15161c` | Equivalente opaco de un panel (bordes de figuras, gráficas) |
-| `--sup-1` / `--sup-2` / `--sup-3` | blanco al 5,5 % / 9 % / 14 % | Paneles / campos y elementos anidados / estado activo o al pasar el cursor |
-| `--borde` / `--borde-fuerte` | blanco al 10 % / 20 % | Líneas y contornos |
-| `--tinta` | `#f4f5f8` | Texto principal |
-| `--tenue` | `#a9aebb` | Texto secundario (contraste ≥ 7:1 sobre un panel) |
-| `--acento` | `#ff6a3d` | Acción principal, calorías, selección |
-| `--sobre-acento` | `#1b0b05` | Texto sobre el acento (nunca blanco: no alcanza 4,5:1) |
-| `--acento-texto` | `#ffb39b` | Texto de acento sobre fondo oscuro |
-| `--lima` | `#b8ef45` | Proteína |
-| `--cian` | `#54d3ff` | Carbohidratos |
-| `--ambar` | `#ffc247` | Grasas, avisos y "te pasaste" |
-| `--exito` | `#3fe0a0` | Objetivo cumplido, subir peso |
-| `--alerta` | `#ff6680` | Borrar, errores |
+| `--blanco` | `#ffffff` | Fondo |
+| `--negro` | `#131313` | Logo, panel de foco, texto sobre amarillo |
+| `--tinta` / `--tenue` | `#1d1c1b` / `#5c5a57` | Texto principal / secundario |
+| `--amarillo` | `#fdda24` | Acción principal, selección, dato clave |
+| `--amarillo-suave` | `#fff6c9` | Fondos de apoyo |
+| `--exito` / `--alerta` / `--aviso-texto` | `#0b7345` / `#bf1f2b` / `#7a4f00` | Estados |
 
-El fondo lleva tres luces difusas (coral, violeta y verde) en `body::before`. Dan color y profundidad a las superficies translúcidas sin necesidad de desenfoque.
+El amarillo es relleno o trazo con borde negro, **nunca texto sobre blanco** (contraste de 1,4:1). Como texto solo se usa sobre negro.
 
-## Vidrio
+## Jerarquía
 
-Solo en lo que flota sobre el contenido: cabecera, barra de navegación del móvil, diálogos, barras de guardar pegadas y avisos. Se compone de fondo oscuro translúcido (`--vidrio`, `--vidrio-denso`), `backdrop-filter: blur(22px) saturate(170%)`, borde claro y un brillo interior arriba (`--vidrio-sombra`).
+1. **Un foco por pantalla:** la foto con la sesión que toca (Rutina), los anillos (Dieta) o el promedio semanal (Progreso). Foto a pantalla completa o panel negro (`.panel--foco`).
+2. **Una acción primaria** en amarillo, de 56 px de alto.
+3. **El resto en vidrio blanco**, con el detalle plegado hasta que se pide.
 
-Los paneles de contenido no usan desenfoque: son superficies translúcidas estables (`--sup-1`) con un brillo fino (`--brillo`). Así se lee bien y el teléfono no sufre.
+## Cuadrícula
 
-Con `prefers-reduced-transparency` el vidrio pasa a sólido. Sin soporte de `backdrop-filter`, los fondos suben de opacidad.
+Todo el espacio es múltiplo de 8 px (`--e-1` a `--e-8`); 4 px (`--e-05`) solo como medio paso. Controles de 40, 48 o 56 px. Radios de 8, 16, 24 y 32.
 
 ## Tipografía
 
-Una sola familia: la del sistema (`system-ui`). Escala fija: h1 2rem / 800, h2 1,1rem / 750, h3 1rem / 700, cuerpo 1rem, secundario 0,8 a 0,92rem. Números con `tabular-nums`. Sin mayúsculas sostenidas ni rótulos espaciados.
+Fuente del sistema. Escala fija, sin tamaños intermedios. Cuanto más grande, más apretada.
 
-## Forma y espacio
+| Tamaño / interlínea | Uso |
+|---|---|
+| 56 / 56 | Título de la sesión, dato principal |
+| 40 / 40 | Título de sección |
+| 32 / 32 | Datos |
+| 24 / 32 | Títulos de diálogo |
+| 20 / 24 | Subtítulos, series y repeticiones |
+| 16 / 24 | Cuerpo |
+| 14 / 20 | Secundario |
+| 12 / 16 | Rótulos y navegación |
 
-Radios: 22px paneles, 14px campos, 999px botones y píldoras, 28px diálogos. Objetivos táctiles de 44px o más; los campos de series miden 50px. En móvil, las acciones principales ocupan todo el ancho.
+## Vidrio en capas
 
-## Componentes
+| Capa | Dónde | Cómo |
+|---|---|---|
+| 1 | Paneles de contenido | Blanco al 72 %, sin desenfoque, sombra mínima |
+| 2 | Lo que flota: navegación, tarjeta sobre la foto, barra de guardar | Blanco al 74 %, desenfoque de 24 px, sombra media |
+| 3 | Diálogos | Blanco al 90 %, desenfoque de 40 px, sombra profunda y fondo atenuado |
 
-- **Botón**: secundario translúcido; primario con el acento y texto oscuro; de texto para acciones menores. Una sola acción primaria visible por pantalla.
-- **Sesión que toca** (`.siguiente`): primer bloque de Rutina, con la acción primaria.
-- **Anillos** (`.anillos`): calorías fuera, proteína dentro; el resto de macros en barras.
-- **Control segmentado** (`.pestanas`), **píldoras** (`.etiqueta`, `.chip`, `.objetivo`), **plegables** (`.consejos`).
-- **Diálogos**: hojas de vidrio; en móvil suben desde abajo. El registro de sesión ocupa toda la pantalla.
+Nunca se apila vidrio claro sobre vidrio claro: dentro de un panel se usa gris plano. La cabecera se desvanece en vez de cortar con una línea.
 
-## Movimiento
+## Luz ambiental
 
-Transiciones de 170ms con salida suave para estados; 220 a 240ms para entradas de sección y diálogos. Sin rebotes. Todo se desactiva con `prefers-reduced-motion`.
+Dos focos cálidos fijos detrás de todo (`body::before` y `::after`). Cambian de sitio con la sección (`body[data-seccion]`). Sobre la foto principal entra otra luz por la esquina superior derecha.
+
+## Imagen
+
+La foto del primer ejercicio de la sesión va de borde a borde, por debajo de la cabecera, en blanco y negro. La ficha del ejercicio abre con su foto a todo el ancho, en color. Las fotos de progreso se ven a pantalla completa.
+
+## Logo
+
+Trazado en `scripts/construir_iconos.py`, que genera el SVG y los PNG. El monograma solo (`logo.svg`) para tamaños pequeños; con el nombre para el icono del celular.
+
+## Movimiento y accesibilidad
+
+Respuesta al presionar en 100 ms; estados en 160 ms; entradas en 240 a 260 ms, sin rebote. Se respetan `prefers-reduced-motion`, `prefers-reduced-transparency` y `prefers-contrast`. Texto con contraste mínimo de 4,5:1.

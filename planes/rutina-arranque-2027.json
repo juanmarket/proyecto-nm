@@ -1,0 +1,42 @@
+{
+  "tipo": "nm-plan",
+  "version": 1,
+  "rutina": {
+    "notas": "Arranque 2027: 4 semanas, del 4 al 31 de enero. Tres días por semana, unos 40 minutos.\nSemana tipo: lunes A · miércoles B · viernes C. Si fallas un día, haz el siguiente de la lista cuando puedas; no intentes recuperar dos seguidos.\nDía sin tiempo o sin ganas: haz solo los dos primeros ejercicios (unos 15 minutos). Cuenta como sesión cumplida.\nCalentamiento: 3 minutos de movilidad y 1 serie ligera del primer ejercicio.\nPara que quepa en 40 minutos: alterna los ejercicios marcados como pareja, una serie de cada uno.\nEsfuerzo: las dos primeras semanas termina cada serie sintiendo que te quedaban 3 repeticiones. Desde la tercera, 1 o 2.\nLa meta de este mes es completar 12 sesiones, no levantar pesado.",
+    "dias": [
+      {
+        "titulo": "Día A · pecho, espalda y pierna",
+        "notas": "Unos 40 min",
+        "ejercicios": [
+          { "id": "0314", "nombre": "Press de banca inclinado con mancuernas", "series": 3, "reps": "8–12", "descanso": "60 s", "notas": "Pareja con el remo. Banco a unos 30°, baja controlado." },
+          { "id": "0292", "nombre": "Remo a una mano con mancuerna", "series": 3, "reps": "8–12", "descanso": "60 s", "notas": "Por lado. Mano y rodilla apoyadas en el banco; lleva el codo hacia la cadera." },
+          { "id": "1760", "nombre": "Sentadilla goblet con mancuerna", "series": 3, "reps": "10–15", "descanso": "90 s", "notas": "Baja en 3 segundos. Talones sobre un disco si te cuesta bajar." },
+          { "id": "0334", "nombre": "Elevación lateral con mancuernas", "series": 3, "reps": "12–20", "descanso": "45 s", "notas": "Pareja con el curl. Peso ligero y sin impulso." },
+          { "id": "0313", "nombre": "Curl martillo con mancuernas", "series": 2, "reps": "10–15", "descanso": "45 s", "notas": "Codos quietos al lado del cuerpo." }
+        ]
+      },
+      {
+        "titulo": "Día B · espalda, hombros y brazos",
+        "notas": "Unos 40 min",
+        "ejercicios": [
+          { "id": "0652", "nombre": "Dominada", "series": 3, "reps": "5–10", "descanso": "75 s", "notas": "Pareja con el press. Si no llegas a 5, ayúdate con una banda o haz solo la bajada en 4–5 segundos." },
+          { "id": "0405", "nombre": "Press de hombros sentado con mancuernas", "series": 3, "reps": "8–12", "descanso": "75 s", "notas": "Respaldo casi vertical, sin arquear la espalda." },
+          { "id": "1459", "nombre": "Peso muerto rumano con mancuernas", "series": 3, "reps": "8–12", "descanso": "90 s", "notas": "Espalda recta, cadera hacia atrás. Baja hasta media espinilla." },
+          { "id": "0372", "nombre": "Curl en banco Scott con mancuernas", "series": 3, "reps": "8–12", "descanso": "45 s", "notas": "Pareja con el tríceps. Extiende casi del todo abajo." },
+          { "id": "2188", "nombre": "Extensión de tríceps sentado con mancuerna", "series": 3, "reps": "10–15", "descanso": "45 s", "notas": "Una mancuerna con las dos manos por detrás de la cabeza." }
+        ]
+      },
+      {
+        "titulo": "Día C · pecho, espalda y pierna",
+        "notas": "Unos 40 min",
+        "ejercicios": [
+          { "id": "0289", "nombre": "Press de banca con mancuernas", "series": 3, "reps": "8–12", "descanso": "60 s", "notas": "Pareja con el remo. Escápulas juntas y pies firmes." },
+          { "id": "0327", "nombre": "Remo con pecho apoyado en banco inclinado", "series": 3, "reps": "10–15", "descanso": "60 s", "notas": "Boca abajo en el banco. Si cambiar el banco te quita tiempo, haz el remo a una mano." },
+          { "id": "0410", "nombre": "Sentadilla búlgara con mancuernas", "series": 3, "reps": "8–12", "descanso": "75 s", "notas": "Por pierna. Las dos primeras semanas, sin peso o con poco." },
+          { "id": "0334", "nombre": "Elevación lateral con mancuernas", "series": 3, "reps": "12–20", "descanso": "45 s", "notas": "Pareja con el tríceps." },
+          { "id": "0351", "nombre": "Extensión de tríceps acostado con mancuernas", "series": 2, "reps": "10–15", "descanso": "45 s", "notas": "Codos quietos apuntando al techo." }
+        ]
+      }
+    ]
+  }
+}

@@ -13,6 +13,7 @@
   function mostrarSeccion() {
     const actual = SECCIONES.includes(location.hash.slice(1)) ? location.hash.slice(1) : "rutina";
     document.querySelectorAll(".seccion").forEach((s) => { s.hidden = s.dataset.seccion !== actual; });
+    document.body.dataset.seccion = actual; // mueve la luz ambiental
     document.querySelectorAll(".nav__link").forEach((a) => {
       if (a.dataset.seccion === actual) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");

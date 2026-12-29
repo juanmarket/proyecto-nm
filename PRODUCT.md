@@ -20,7 +20,7 @@ Acompañar una recomposición corporal de varios meses: rutina con sobrecarga pr
 
 ## Brand Personality
 
-Enérgica, motivadora, directa. Habla de tú, en español neutro, con frases cortas que dicen qué hacer ("Te faltan 49 g de proteína"). Celebra el progreso con datos, no con adornos. Referencia visual elegida: Apple Fitness (fondo oscuro, colores intensos para los datos, vidrio translúcido en los controles).
+Enérgica, motivadora, directa. Habla de tú, en español neutro, con frases cortas que dicen qué hacer ("Te faltan 49 g de proteína"). Celebra el progreso con datos, no con adornos. Identidad elegida: fondo blanco, negro y amarillo, con vidrio en capas y luz ambiental cálida.
 
 ## Anti-references
 
@@ -31,7 +31,7 @@ Enérgica, motivadora, directa. Habla de tú, en español neutro, con frases cor
 
 1. Primero la acción de hoy. Cada pantalla abre con lo que toca hacer o anotar, antes que el historial o la configuración.
 2. Se anota en segundos. Campos grandes, valores propuestos y un toque para repetir lo de ayer; se usa con una mano y entre series.
-3. El color significa dato. Los tonos intensos se reservan para progreso, objetivos y estados; el resto se queda en segundo plano.
+3. El amarillo señala. Marca la acción principal, lo seleccionado y el dato clave; si todo es amarillo, nada lo es.
 4. El vidrio es para lo que flota. Barras, hojas y controles que quedan sobre el contenido son translúcidos; el contenido se lee sobre superficies estables.
 5. Honesta con los números. Estimados marcados como estimados, metas realistas y ningún dato inflado para motivar.
 
